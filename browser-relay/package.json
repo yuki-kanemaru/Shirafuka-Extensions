@@ -1,0 +1,14 @@
+{
+  "name": "shirafuka-browser-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "shirafuka-browser-relay": "./cli.js" },
+  "scripts": { "start": "node cli.js start", "test": "node --test --experimental-test-isolation=none" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "ws": "^8.20.0",
+    "zod": "^4.3.6"
+  }
+}

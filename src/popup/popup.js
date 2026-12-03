@@ -86,7 +86,7 @@ async function loadPresets() {
 }
 
 async function applyPreset(id, name) {
-  document.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  calendarPanel.querySelectorAll("button").forEach((button) => { button.disabled = true; });
   setStatus("切り替え中…");
   try {
     const result = await send(MESSAGE.APPLY_PRESET, { presetId: id });
@@ -99,7 +99,7 @@ async function applyPreset(id, name) {
   } catch (error) {
     setStatus(error.message, true);
   } finally {
-    document.querySelectorAll("button").forEach((button) => { button.disabled = false; });
+    calendarPanel.querySelectorAll("button").forEach((button) => { button.disabled = false; });
   }
 }
 

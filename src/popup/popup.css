@@ -33,6 +33,19 @@ input { min-width: 0; flex: 1; padding: 8px; background: transparent; color: inh
 .switch-control input:disabled + .switch-track { opacity: .5; cursor: wait; }
 .hint { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #f1f3f4; color: #5f6368; font-size: 12px; line-height: 1.5; }
 .hint[hidden] { display: none; }
+.bridge-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.bridge-settings-link { margin: 10px 0 0; font-size: 12px; }
+.bridge-settings-link a { color: #1967d2; }
+.bridge-settings-page { width: auto; }
+.bridge-settings-page main { max-width: 520px; margin: 32px auto; }
+.bridge-settings-page h1 { margin-bottom: 12px; }
+#bridge-pair-form { margin-top: 16px; }
+#bridge-pair-form input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+#bridge-approval { padding: 8px; border: 2px solid #af6e20; border-radius: 6px; }
+#bridge-approval h3 { margin: 8px 0 3px; font-size: 12px; }
+.bridge-data { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: isolate; }
+#bridge-approval .bridge-data { margin: 0; }
+#bridge-feedback:not(:empty) { margin-top: 8px; }
 @media (prefers-color-scheme: dark) {
   body { color: #e8eaed; background: #202124; }
   #status, label, h2, .hint, .note { color: #bdc1c6; }
@@ -41,6 +54,7 @@ input { min-width: 0; flex: 1; padding: 8px; background: transparent; color: inh
   button.active { color: #8ab4f8; background: #174ea6; }
   .panel { border-color: #5f6368; }
   .hint { background: #303134; }
+  .bridge-settings-link a { color: #a8c7fa; }
   .switch-track { border-color: #9aa0a6; background: #3c4043; }
   .switch-thumb { background: #bdc1c6; }
   .switch-control input:checked + .switch-track { border-color: #a8c7fa; background: #a8c7fa; }

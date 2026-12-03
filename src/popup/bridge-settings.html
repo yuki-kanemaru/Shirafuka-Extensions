@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ブラウザ共有の接続設定 — Shirafuka Extensions</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body class="bridge-settings-page">
+    <main>
+      <h1>ブラウザ共有の接続設定</h1>
+      <p id="bridge-status" class="note" role="status">接続状態を確認中…</p>
+      <section class="panel">
+        <p class="note">ペアリング時にブラウザのサイトアクセス許可を確認し、許可されるとタブ利用が自動でオンになります。接続だけではページを共有しません。下の設定をオフにしても、拡張アイコンから手動でページを共有できます。</p>
+        <form id="bridge-pair-form" autocomplete="off">
+          <label for="bridge-endpoint">接続先URL</label>
+          <input id="bridge-endpoint" type="url" maxlength="512" spellcheck="false" required>
+          <label for="bridge-code">ペアリングコード（初回・接続先変更時）</label>
+          <input id="bridge-code" type="password" maxlength="256" autocomplete="off" required>
+          <label><input id="bridge-enable-on-pair" type="checkbox" checked> ペアリングと同時にDSHからのタブ利用をオンにする</label>
+          <div class="bridge-actions">
+            <button type="submit" id="bridge-pair" disabled>ペアリングして接続</button>
+            <button type="button" id="bridge-connect" disabled>接続</button>
+            <button type="button" id="bridge-disconnect" disabled>切断</button>
+            <button type="button" id="bridge-forget" disabled>ペアリング削除</button>
+          </div>
+        </form>
+        <p id="bridge-sharing" class="note" role="status"></p>
+        <p id="bridge-feedback" class="note" role="status"></p>
+      </section>
+      <section class="panel" aria-labelledby="bridge-tab-control-heading">
+        <h2 id="bridge-tab-control-heading">DSHからのタブ利用</h2>
+        <label class="toggle-row" for="bridge-tab-control">
+          DSHから新規・既存タブを使う
+          <span class="switch-control">
+            <input id="bridge-tab-control" type="checkbox" aria-describedby="bridge-tab-control-status bridge-tab-control-scope bridge-tab-control-access bridge-tab-control-off" disabled>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </span>
+        </label>
+        <p id="bridge-tab-control-status" class="note" role="status">設定を確認中…</p>
+        <p id="bridge-tab-control-scope" class="note">このブラウザでペアリングした接続先（自宅用または遠隔用）のみに適用します。再ペアリング時も、サイトアクセスが許可されれば自動でオンになります。</p>
+        <p id="bridge-tab-control-access" class="note">ONにすると、通常のすべてのHTTP/HTTPSサイトへのアクセス許可をChromeに求めます。対象タブのタイトルやページ本文がDSHに渡ることがあります。シークレットウィンドウ、Chromeの内部ページ、DSHや中継のページは対象外です。DSHが選んだタブでは、ページ内移動・折りたたみの開閉・下書き入力を個別確認なしで行えます。通常のボタン操作や送信は対象外です。</p>
+        <p id="bridge-tab-control-off" class="note">OFFにすると、この設定によるタブ利用は停止します。既存の接続先の権限を維持するため、Chromeに付与したサイトアクセス権限は自動で削除しません。Chromeの拡張機能の設定から取り消せます。</p>
+        <p id="bridge-tab-control-feedback" class="note" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="bridge-settings.js"></script>
+  </body>
+</html>

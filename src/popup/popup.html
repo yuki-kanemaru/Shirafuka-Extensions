@@ -13,6 +13,21 @@
         <button id="refresh" class="icon-button" title="更新" aria-label="更新">↻</button>
       </header>
 
+      <section class="panel" id="bridge-panel">
+        <h2>ブラウザ共有</h2>
+        <p id="bridge-status" class="note" role="status">接続状態を確認中…</p>
+        <div class="bridge-actions">
+          <button type="button" id="bridge-stop" hidden>共有を停止</button>
+          <button type="button" id="bridge-share" disabled>このページを共有</button>
+        </div>
+        <p id="bridge-target" class="bridge-data note"></p>
+        <p class="note">共有すると、ページ本文が接続先のモデルや会話履歴に渡ることがあります。同じ DSH オーナーの別の会話からも共有を使えます。ページ内操作・下書き入力は、手動共有ではその都度承認します。DSHから選んだタブでは、タブ利用がオンの間は個別承認なしで行います。</p>
+        <p id="bridge-command-notice" class="note" role="status"></p>
+        <div id="bridge-approval" hidden></div>
+        <p class="bridge-settings-link"><a id="bridge-open-settings" href="bridge-settings.html" target="_blank" rel="noopener noreferrer">接続設定を開く（別タブ）</a></p>
+        <p id="bridge-feedback" class="note" role="status"></p>
+      </section>
+
       <p id="status" role="status">読み込み中…</p>
 
       <section class="panel">
@@ -63,5 +78,6 @@
       <p id="hint" class="hint" hidden></p>
     </main>
     <script type="module" src="popup.js"></script>
+    <script type="module" src="bridge-ui.js"></script>
   </body>
 </html>

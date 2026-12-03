@@ -4,8 +4,10 @@ import { access, readFile } from "node:fs/promises";
 
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 
-test("必要最小限の権限だけを要求する", () => {
-  assert.deepEqual(manifest.permissions, ["storage"]);
+test("通常のウェブサイト全体へのアクセスは任意権限として宣言する", () => {
+  assert.equal(manifest.version, "1.3.2");
+  assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"]);
   assert.deepEqual(manifest.host_permissions, [
     "https://calendar.google.com/*",
     "https://bookwalker.jp/*",
@@ -17,7 +19,8 @@ test("必要最小限の権限だけを要求する", () => {
     "https://mail.google.com/chat/*"
   ]);
   assert.equal("oauth2" in manifest, false);
-  assert.equal("background" in manifest, false);
+  assert.deepEqual(manifest.background, { service_worker: "src/bridge/worker.js", type: "module" });
+  assert.equal("externally_connectable" in manifest, false);
 });
 
 test("ManifestはカレンダーとBookWalkerのContent Scriptを登録する", () => {
@@ -72,6 +75,7 @@ test("Manifestが参照するファイルはすべて存在する", async () => 
   Object.values(manifest.icons ?? {}).forEach((file) => files.add(file));
   Object.values(manifest.action?.default_icon ?? {}).forEach((file) => files.add(file));
   if (manifest.action?.default_popup) files.add(manifest.action.default_popup);
+  if (manifest.background?.service_worker) files.add(manifest.background.service_worker);
   for (const script of manifest.content_scripts) {
     (script.js ?? []).forEach((file) => files.add(file));
     (script.css ?? []).forEach((file) => files.add(file));

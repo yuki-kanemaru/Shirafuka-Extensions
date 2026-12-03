@@ -1,0 +1,12 @@
+- insert:
+    - id: shirafuka-browser-bridge-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: shirafuka_browser
+        transport: streamable-http
+        url: http://127.0.0.1:52864/mcp
+        expandTemplates: true
+        headers:
+          Authorization: 'Bearer ${credential:SHIRAFUKA_BROWSER_MCP_TOKEN}'
+        startupTimeoutMs: 5000
+        toolCallTimeoutMs: 35000

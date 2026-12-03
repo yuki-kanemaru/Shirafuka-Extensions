@@ -6,7 +6,9 @@
 - **BookWalker 一括チェック** — 作品一覧ページで「全てチェック」ボタンを押すと、購入対象をまとめて選択
 - **Ctrl+Enterで送信** — ChatGPT・Claude・Gemini・Google Chat で、Enterは改行、Ctrl+Enter（Macは⌘+Enter）で送信
 
-いずれもポップアップのスイッチで個別に無効化できます。
+上記3機能はポップアップのスイッチで個別に無効化できます。
+
+- **DSHブラウザ共有** — 明示的に共有したページをDSHから読み取り・スクロール。Tailscaleでつながった端末のブラウザも、名前を指定して切り替えられます。利用には[中継とDSH用バンドルの導入](docs/browser-bridge-setup.md)が必要です。
 
 ## インストール
 
@@ -89,12 +91,17 @@ docs/feasibility.md           統合時の調査メモ
 ## 開発
 
 ```powershell
-npm test          # 単体テスト（42件）
-npm run check     # 構文チェック
-node tests/browser/smoke.mjs   # 実際のChromiumへ読み込む動作確認（22項目）
+npm test                      # 単体テスト
+npm run check                 # 構文チェック
+npm run test:browser          # 実際のChromiumで既存機能を確認
+npm --prefix browser-relay ci --ignore-scripts
+npm --prefix browser-relay test   # 中継の認証、失効、MCP接続
+npm run test:bridge:page      # 実Chromiumで共有文書上の限定操作を確認
+npm run test:bridge:e2e       # 新しいChromiumの一時プロファイル2つで手動共有を確認
+npm run test:bridge:tabs      # 自動タブ選択・新規作成・権限オフを確認
 ```
 
-`tests/browser/smoke.mjs` は Playwright を使います。このリポジトリの依存には含めていないため、`PLAYWRIGHT_MODULE_PATH` で導入先を指定するか、既定の探索先（`%USERPROFILE%\Documents\Program\codex-web-debug-tools`）に Playwright がある状態で実行してください。Chromiumは `CHROMIUM_PATH` で明示できます。
+ブラウザテストは Playwright を使います。このリポジトリの依存には含めていないため、`PLAYWRIGHT_MODULE_PATH` で導入先を指定するか、既定の探索先（`%USERPROFILE%\Documents\Program\codex-web-debug-tools`）に Playwright がある状態で実行してください。Chromiumは `CHROMIUM_PATH` で明示できます。共有の通しテストは `Extensions.triggerAction` 対応の新しいChromiumと、一時証明書を作るOpenSSL（`OPENSSL_PATH` で指定可）が必要です。テスト用のHTTPS/WSS中継と一時ブラウザだけを使い、実際のTailscale設定や既存プロファイルは変更しません。
 
 > `npm test` は `node --test` ではなく `node tests/run-all.js` を使っています。DSHのサンドボックス下では `node --test` がテストファイルごとに子プロセスを起動できず `EPERM` になるためです。
 
@@ -111,7 +118,11 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 - `https://bookwalker.jp/*` — 「全てチェック」ボタンの挿入
 - `https://chatgpt.com/*` `https://chat.openai.com/*` `https://claude.ai/*` `https://gemini.google.com/*` `https://chat.google.com/*` `https://mail.google.com/chat/*` — Ctrl+Enter送信の組み込み
 
-外部サーバーへの送信、Google API、追加の認証は使いません。カレンダーの予定データやチャットの内容を保存・送信することもありません。
+- `activeTab`・`scripting`・`webNavigation` — DSHで共有するときだけ選んだ文書を操作し、ページ遷移を検知して共有を終了
+- `http://127.0.0.1/*` と `https://*.ts.net/*`（任意） — 設定時に許可した中継へ接続。
+- HTTP/HTTPSの全サイト（任意） — 「DSHから新規・既存タブを使う」をオンにする場合だけ要求します。オフでも手動共有が使えます。`debugger` 権限は使いません。
+
+既存3機能は外部への送信や追加の認証を行いません。DSHブラウザ共有は、本人が共有したページの読み取り結果を中継してDSHへ渡します。結果はDSHの会話履歴や利用モデルに渡り得るので、機密情報が表示されたページは共有しないでください。
 
 ## 元にした拡張機能
 
