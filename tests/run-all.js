@@ -7,3 +7,5 @@ import "./features.test.js";
 import "./bookwalker.test.js";
 import "./ctrl-enter.test.js";
 import "./tab-control.test.js";
+import "./bridge-connection.test.js";
+import "./tab-indicator.test.js";

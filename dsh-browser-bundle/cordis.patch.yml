@@ -1,6 +1,8 @@
 - insert:
     - id: shirafuka-browser-bridge-mcp
       name: '@deepseek-ai/dsh-mcp-client'
+      # ${credential:...} の展開には資格情報プロバイダーの注入が必要（ないと読み込みに失敗する）。
+      inject: [credentials]
       config:
         serverName: shirafuka_browser
         transport: streamable-http

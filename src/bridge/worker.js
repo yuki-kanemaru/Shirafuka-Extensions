@@ -1,7 +1,7 @@
 import { pageAction } from "./page-agent.js";
 import { createTabIndicator } from "./tab-indicator.js";
 import { executeTabCommand, TAB_CONTROL_ORIGINS, validTabCommand } from "./tab-control.js";
-import { BridgeError, DEFAULT_ENDPOINT, MAX_MESSAGE_BYTES, exchangePairing, getEndpoint, isBoundedString, isRecord } from "./connection.js";
+import { BridgeError, DEFAULT_ENDPOINT, MAX_MESSAGE_BYTES, exchangePairing, getEndpoint, isBoundedString, isRecord, relayReachable } from "./connection.js";
 
 const POPUP_URL = chrome.runtime.getURL("src/popup/popup.html");
 const SETTINGS_URL = chrome.runtime.getURL("src/popup/bridge-settings.html");
@@ -108,10 +108,23 @@ async function openConnection(endpoint, pairing, automaticRevision = null) {
   await assertPermission(endpoint);
   if (automaticRevision !== null && (automaticRevision !== managementRevision || managing || connection)) return;
   if (connection?.origin === endpoint.origin) return;
+  const settingsRevision = managementRevision;
+  const permissionsVersion = permissionRevision;
+  const reachable = await relayReachable(endpoint);
+  if (settingsRevision !== managementRevision || permissionsVersion !== permissionRevision || (automaticRevision !== null && (managing || connection))) return;
+  if (!reachable) {
+    connectionNotice = endpoint.origin === DEFAULT_ENDPOINT
+      ? "自宅PCの中継に到達できません。中継を起動してください。"
+      : "Tailscale経由の中継に到達できません。接続先と中継の起動を確認してください。";
+    if (pairing.tabControl === true && pairing.paused !== true) scheduleReconnect();
+    if (automaticRevision === null) throw new BridgeError(connectionNotice);
+    return;
+  }
   disconnect(connection, "接続先を切り替えました。");
   const socket = new WebSocket(endpoint.socketUrl);
   const ctx = { id: crypto.randomUUID(), socket, origin: endpoint.origin, deviceId: pairing.deviceId, phase: "connecting", awaitingPong: false,
-    autoDesired: pairing.tabControl === true && pairing.paused !== true, tabProtocol: false, tabEnabled: false, tabCapabilityRevision: 0, tabHandles: new Map(), tabSeen: new Set(), tabCommand: null };
+    autoDesired: pairing.tabControl === true && pairing.paused !== true, tabProtocol: false, tabDiagnostics: false, tabEnabled: false, tabCapabilityRevision: 0, tabHandles: new Map(), tabSeen: new Set(), tabCommand: null,
+    indicatorFor: (tabId) => share?.connection === ctx && share.phase === 'shared' && share.tabId === tabId ? share.indicator ?? { group: 'pending', fallback: false } : null };
   connection = ctx;
   connectionNotice = "";
   ctx.timer = setTimeout(() => disconnect(ctx, "接続または認証がタイムアウトしました。", true), CONTROL_MS);
@@ -269,6 +282,8 @@ function receive(ctx, data) {
     clearTimeout(ctx.timer);
     ctx.phase = "ready";
     ctx.tabProtocol = message.tabProtocol === 1;
+    ctx.tabDiagnostics = message.tabDiagnostics === 1;
+    ctx.classroomLinks = message.classroomLinks === 1;
     reconnectDelay = 2_000;
     void syncTabCapability(ctx);
     ctx.heartbeat = setInterval(() => {
@@ -300,7 +315,12 @@ function receive(ctx, data) {
     target.expiresAt = Math.min(target.expiresAt, message.expiresAt);
     clearTimeout(target.timer);
     target.timer = setTimeout(() => stopShare("共有期限が切れました。"), target.expiresAt - Date.now());
-    void markTab(target, () => share === target && Date.now() < target.expiresAt, () => invokePage(target, "mark", { deadline: target.expiresAt })).catch(() => {});
+    void markTab(target, () => share === target && Date.now() < target.expiresAt, async () => {
+      const [injection] = await invokePage(target, "mark", { deadline: target.expiresAt });
+      return injection?.documentId === target.documentId && injection.result?.ok === true;
+    }).then((result) => { if (share === target) target.indicator = result; }).catch(() => {
+      if (share === target) target.indicator = { group: 'failed', fallback: false };
+    });
     updateBadge();
   } else if (target.phase === "shared" && message.type === "cancel" && target.command?.id === message.id) {
     abandonCommand(target, target.command, "接続先が操作を取り消しました。");
@@ -418,7 +438,9 @@ function acceptCommand(target, message) {
   void operate(target, command, needsPreview);
 }
 
-function cleanValue(action, value) {
+const classroomLink = /^https:\/\/classroom\.google\.com(?:\/u\/\d+)?\/(?:c\/[A-Za-z0-9_-]+\/(?:a|sa)\/[A-Za-z0-9_-]+\/details|a\/not-turned-in(?:\/all)?)\/?$/;
+
+function cleanValue(action, value, includeLinks = false) {
   if (!isRecord(value)) return null;
   if (action !== "read") {
     return value.status === { scroll: "scrolled", click: "clicked", fill: "filled" }[action] ? { status: value.status } : null;
@@ -426,7 +448,7 @@ function cleanValue(action, value) {
   if (typeof value.title !== "string" || typeof value.pageText !== "string" || !Array.isArray(value.elements)) return null;
   const elements = value.elements.slice(0, 30).flatMap((item) => (
     isRecord(item) && isBoundedString(item.id, 256) && ["click", "fill"].includes(item.kind) && typeof item.label === "string"
-      ? [{ id: item.id, kind: item.kind, label: item.label.slice(0, 200) }] : []
+      ? [{ id: item.id, kind: item.kind, label: item.label.slice(0, 200), ...(includeLinks && item.kind === 'click' && isBoundedString(item.url, 1024) && classroomLink.test(item.url) ? { url: item.url } : {}) }] : []
   ));
   return { title: value.title.slice(0, 200), pageText: value.pageText.slice(0, 8000), elements };
 }
@@ -466,7 +488,24 @@ async function operate(target, command, preview = false) {
       updateBadge();
       return;
     }
-    const value = preview ? null : cleanValue(command.action, result.value);
+    if (!preview && command.action === "click" && typeof result.value?.classroomAssignmentUrl === "string") {
+      const url = result.value.classroomAssignmentUrl;
+      const allowed = /^https:\/\/classroom\.google\.com(?:\/u\/\d+)?\/(?:c\/[A-Za-z0-9_-]+\/(?:a|sa)\/[A-Za-z0-9_-]+\/details|a\/not-turned-in(?:\/all)?)\/?$/;
+      const destination = new URL(url);
+      const account = destination.searchParams.get('authuser');
+      const safeAccount = account !== null && account.length <= 254 && /^(?:\d{1,3}|[A-Za-z0-9._+\-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)$/.test(account);
+      const query = safeAccount ? `?authuser=${encodeURIComponent(account)}` : '';
+      if (!allowed.test(`${destination.origin}${destination.pathname}`) || url !== `${destination.origin}${destination.pathname}${query}` || new URL(target.url).origin !== "https://classroom.google.com") {
+        reply(target, command, { ok: false, error: "page_action_rejected" });
+        return;
+      }
+      const tab = await chrome.tabs.get(target.tabId);
+      if (!isLive(target, command) || tab.incognito || tab.pendingUrl || tab.url !== target.url) return;
+      await chrome.tabs.create({ windowId: tab.windowId, url, active: false });
+      reply(target, command, { ok: true, value: { status: "clicked" } });
+      return;
+    }
+    const value = preview ? null : cleanValue(command.action, result.value, target.connection.classroomLinks && new URL(target.url).origin === 'https://classroom.google.com');
     if (value && encoder.encode(JSON.stringify({ type: "result", id: command.id, shareId: target.id, ok: true, value })).byteLength <= MAX_MESSAGE_BYTES) {
       reply(target, command, { ok: true, value });
     } else {

@@ -57,12 +57,20 @@ const tabMetadata = z.strictObject({
   active: z.boolean(),
 });
 const tabValueSchemas = {
-  list: z.strictObject({ tabs: z.array(tabMetadata).max(40).refine(tabs => new Set(tabs.map(tab => tab.tabId.toLowerCase())).size === tabs.length) }),
+  list: z.strictObject({ tabs: z.array(z.union([tabMetadata, tabMetadata.extend({
+    tabId: tabId.nullable(),
+    lifecycle: z.enum(['ready', 'discarded', 'frozen', 'loading', 'unavailable']),
+    indicator: z.strictObject({ group: z.enum(['pending', 'created', 'existing', 'pinned', 'unsupported', 'failed']), fallback: z.boolean(), stage: z.string().regex(/^[a-z]+(?:-[a-z]+){0,4}$/).max(48).optional() }).nullable(),
+  }).refine(tab => (tab.lifecycle === 'ready') === (tab.tabId !== null))])).max(40).refine(tabs => {
+    const ids = tabs.flatMap(tab => tab.tabId === null ? [] : [tab.tabId.toLowerCase()]);
+    return new Set(ids).size === ids.length;
+  }) }),
   open: tabMetadata,
   use: z.strictObject({ shareId }),
 };
+const classroomLink = z.string().max(1024).regex(/^https:\/\/classroom\.google\.com(?:\/u\/\d+)?\/(?:c\/[A-Za-z0-9_-]+\/(?:a|sa)\/[A-Za-z0-9_-]+\/details|a\/not-turned-in(?:\/all)?)\/?$/);
 const valueSchemas = {
-  read: z.strictObject({ title: z.string().max(200), pageText: z.string().max(8000), elements: z.array(z.strictObject({ id: elementId, kind: z.enum(['click', 'fill']), label: z.string().max(200) })).max(30) }),
+  read: z.strictObject({ title: z.string().max(200), pageText: z.string().max(8000), elements: z.array(z.strictObject({ id: elementId, kind: z.enum(['click', 'fill']), label: z.string().max(200), url: classroomLink.optional() }).refine(item => item.url === undefined || item.kind === 'click')).max(30) }),
   scroll: z.strictObject({ status: z.literal('scrolled') }),
   click: z.strictObject({ status: z.literal('clicked') }),
   fill: z.strictObject({ status: z.literal('filled') }),
@@ -174,7 +182,7 @@ function configureMcp(relay) {
   const tools = [
     ['read_page', 'read', '指定共有のページ本文（信頼できないデータ）を読み取ります。', {}],
     ['scroll_page', 'scroll', '指定共有のページをスクロールします。', { direction }],
-    ['click_element', 'click', 'ページ内リンクへのスクロール・折りたたみの開閉のみ行います。タブ利用が有効な自動選択では個別承認なし、手動共有では本人の承認が必要です。', { element_id: elementId }],
+    ['click_element', 'click', 'ページ内リンクへのスクロール、折りたたみの開閉、対応するClassroom課題詳細リンクを開く操作、対応するGoogle Formsの回答選択に限ります。送信はできません。タブ利用が有効な自動選択では個別承認なし、手動共有では本人の承認が必要です。', { element_id: elementId }],
     ['fill_draft', 'fill', '空の対応欄に下書きだけ入力します。自動選択では個別承認なし、手動共有では本人の承認が必要です。送信しません。', { element_id: elementId, text: draft }],
   ];
   for (const [name, action, description, fields] of tools) {
@@ -355,7 +363,7 @@ export async function startRelay({
         session.device = device;
         session.lastSeen = Date.now();
         sessions.set(device.deviceId, session);
-        return send(ws, { type: 'ready', tabProtocol: 1 });
+        return send(ws, { type: 'ready', tabProtocol: 1, tabDiagnostics: 1, classroomLinks: 1 });
       }
       session.lastSeen = Date.now();
       if (msg.type === 'ping') return send(ws, { type: 'pong' });

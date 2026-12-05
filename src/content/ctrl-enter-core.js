@@ -49,12 +49,8 @@
       hosts: Object.freeze(["chat.google.com", "mail.google.com"]),
       // Gmail内のChatだけを対象にし、Gmailのメール作成画面には触れない。
       pathPrefixes: Object.freeze({ "mail.google.com": "/chat" }),
-      // 送信ボタンのaria-labelは表示言語で変わるため、ここでは英語表記だけ拾い、
-      // 日本語UIは isSendLabel（送信／メッセージを送信）で補う。
-      sendButtons: Object.freeze([
-        'button[aria-label="Send"]',
-        'button[aria-label="Send message"]'
-      ])
+      // 通常送信と予約送信の判別は、Google Chat専用の検索で行う。
+      sendButtons: Object.freeze(['button', '[role="button"]'])
     }
   ]);
 
@@ -63,6 +59,11 @@
 
   function isSendLabel(label) {
     return typeof label === "string" && SEND_LABEL.test(label.trim());
+  }
+
+  // ショートカット表記は許容するが、「送信日時を設定」などの前方一致は許さない。
+  function isGoogleChatSendLabel(label) {
+    return typeof label === "string" && /^(?:send(?: (?:a )?message)?|send now|送信|今すぐ送信|メッセージを送信(?:する)?)(?:\s*[(（]\s*(?:(?:ctrl|control|cmd|command|⌘)\s*\+?\s*)?(?:enter|return|↵|⏎)\s*[)）])?$/i.test(label.trim());
   }
 
   function resolveSite(href) {
@@ -109,6 +110,7 @@
     resolveSite,
     siteId,
     decideAction,
-    isSendLabel
+    isSendLabel,
+    isGoogleChatSendLabel
   });
 })();

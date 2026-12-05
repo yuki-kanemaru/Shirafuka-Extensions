@@ -49,7 +49,7 @@ test('端末DBにはハッシュだけ保存し、再起動後は端末のみ復
   const first = new WebSocket(`ws://127.0.0.1:${relay.browserPort}/bridge`, { origin: authOrigin });
   await once(first, 'open');
   first.send(JSON.stringify({ type: 'auth', deviceId: device.deviceId, token: device.token }));
-  assert.deepEqual(await readFrame(first), { type: 'ready', tabProtocol: 1 });
+  assert.deepEqual(await readFrame(first), { type: 'ready', tabProtocol: 1, tabDiagnostics: 1, classroomLinks: 1 });
   const shareId = 'ab5b8d08-4022-48cb-9361-ba2001ae2112';
   first.send(JSON.stringify({ type: 'share', shareId }));
   assert.equal((await readFrame(first)).type, 'shared');
@@ -62,7 +62,7 @@ test('端末DBにはハッシュだけ保存し、再起動後は端末のみ復
   const second = new WebSocket(`ws://127.0.0.1:${restarted.browserPort}/bridge`, { origin: authOrigin });
   await once(second, 'open');
   second.send(JSON.stringify({ type: 'auth', deviceId: device.deviceId, token: device.token }));
-  assert.deepEqual(await readFrame(second), { type: 'ready', tabProtocol: 1 });
+  assert.deepEqual(await readFrame(second), { type: 'ready', tabProtocol: 1, tabDiagnostics: 1, classroomLinks: 1 });
   const client = new Client({ name: '中継テスト', version: '1.0.0' });
   const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${restarted.privatePort}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${mcpToken}` } } });
   t.after(() => client.close());
@@ -136,7 +136,7 @@ async function tabFixture(t) {
     const ws = new WebSocket(`ws://127.0.0.1:${relay.browserPort}/bridge`, { origin: authOrigin });
     await once(ws, 'open');
     const frame = await exchange(ws, { type: 'auth', deviceId: device.deviceId, token: device.token });
-    assert.deepEqual(frame, { type: 'ready', tabProtocol: 1 });
+    assert.deepEqual(frame, { type: 'ready', tabProtocol: 1, tabDiagnostics: 1, classroomLinks: 1 });
     return ws;
   }
   const client = new Client({ name: 'タブ中継テスト', version: '1.0.0' });
@@ -232,8 +232,10 @@ function toolError(result, pattern) {
   assert.equal(read.type, 'command');
   assert.equal(read.action, 'read');
   toolError(await call('list_tabs', args), /session_busy/);
-  sendFrame(ws, { type: 'result', id: read.id, shareId, ok: true, value: { title: '', pageText: '', elements: [] } });
-  assert.equal(toolValue(await reading).dataClassification, 'untrusted_page_data');
+  sendFrame(ws, { type: 'result', id: read.id, shareId, ok: true, value: { title: '', pageText: '', elements: [{ id: 'assignment', kind: 'click', label: '振り返り', url: 'https://classroom.google.com/u/1/c/course/a/task/details' }] } });
+  const snapshot = toolValue(await reading);
+  assert.equal(snapshot.dataClassification, 'untrusted_page_data');
+  assert.equal(snapshot.data.elements[0].url, 'https://classroom.google.com/u/1/c/course/a/task/details');
 });
 
  test('タブ要求をMCP切断・無効化・接続置換で取り消し、次の接続はOFFに戻る', { timeout: 8000 }, async t => {

@@ -118,7 +118,7 @@ const chatgptHtml = `<!doctype html>
   </script>
 </body></html>`;
 
-// Google Chat相当。送信ボタンのaria-labelが日本語で、サイト固有セレクタに一致しない形。
+// Google Chat相当。予約メニューが通常送信ボタンの手前にある。
 const googleChatHtml = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><title>Google Chat</title>
 <style>
@@ -128,12 +128,15 @@ const googleChatHtml = `<!doctype html>
 <body>
   <div class="chat-input">
     <div contenteditable="true" role="textbox" aria-label="メッセージを入力"></div>
-    <button type="button" aria-label="メッセージを送信">送信</button>
+    <button id="schedule" type="button" aria-label="送信日時を設定" aria-haspopup="menu">予約</button>
+    <button id="send-now" type="button" aria-label="メッセージを送信（Enter）">送信</button>
   </div>
   <script>
     window.__sendCount = 0;
     const editor = document.querySelector('[contenteditable="true"]');
-    const button = document.querySelector('button[aria-label="メッセージを送信"]');
+    window.__scheduleCount = 0;
+    document.querySelector('#schedule').addEventListener('click', () => { window.__scheduleCount += 1; });
+    const button = document.querySelector('#send-now');
     function send() {
       window.__sendCount += 1;
       editor.textContent = "";
@@ -154,32 +157,38 @@ const googleChatHtml = `<!doctype html>
   </script>
 </body></html>`;
 
-// Gemini相当。編集欄はrich-textarea内の.ql-editor、送信ボタンは日本語のaria-labelのみ。
+// Gemini相当。編集欄はrich-textarea内の.ql-editor（Quill / white-space: pre-wrap）、送信ボタンは日本語のaria-labelのみ。
 const geminiHtml = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><title>Gemini</title>
 <style>
   body { font-family: sans-serif; margin: 24px; }
-  .ql-editor { min-height: 60px; border: 1px solid #888; padding: 8px; }
+  .ql-editor { min-height: 60px; border: 1px solid #888; padding: 8px; white-space: pre-wrap; }
 </style></head>
 <body>
   <rich-textarea>
-    <div class="ql-editor" contenteditable="true" role="textbox" aria-label="Gemini へのプロンプトを入力"></div>
+    <div class="ql-editor" contenteditable="true" role="textbox" aria-label="Gemini へのプロンプトを入力"><p><br></p></div>
   </rich-textarea>
   <button type="button" aria-label="プロンプトを送信">送信</button>
   <script>
     window.__sendCount = 0;
+    window.__shiftEnterCount = 0;
     const editor = document.querySelector(".ql-editor");
     function send() {
       window.__sendCount += 1;
-      editor.textContent = "";
+      editor.innerHTML = "<p><br></p>";
     }
     document.querySelector('button[aria-label="プロンプトを送信"]').addEventListener("click", send);
+    // Quillと同様にkeyCode === 13を参照してShift+Enterを段落改行する。
     editor.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
+      if (event.keyCode !== 13) return;
       if (event.ctrlKey || event.metaKey) return;
       event.preventDefault();
-      if (event.shiftKey) document.execCommand("insertLineBreak");
-      else send();
+      if (event.shiftKey) {
+        window.__shiftEnterCount += 1;
+        document.execCommand("insertParagraph");
+      } else {
+        send();
+      }
     });
   </script>
 </body></html>`;
@@ -366,7 +375,7 @@ try {
     afterCtrlEnter.sends === 1 && afterCtrlEnter.text === "", JSON.stringify(afterCtrlEnter));
   check("Ctrl+Enter: ページ内スクリプトのエラーがない", chatErrors.length === 0, chatErrors.join(" / "));
 
-  // 日本語のaria-labelしかない送信ボタンでも、汎用探索で送信できる
+  // 予約メニューが先に並んでいても、通常送信だけが動く
   const gc = await context.newPage();
   await gc.goto("https://chat.google.com/room/sample");
   await gc.waitForSelector('[contenteditable="true"]', { timeout: 8000 });
@@ -376,10 +385,23 @@ try {
   await gc.waitForTimeout(200);
   const gcAfterCtrl = await gc.evaluate(() => ({
     sends: window.__sendCount,
+    scheduled: window.__scheduleCount,
     text: document.querySelector('[contenteditable="true"]').innerText
   }));
-  check("Ctrl+Enter: 日本語の送信ボタンでも送信できる",
-    gcAfterCtrl.sends === 1 && gcAfterCtrl.text === "", JSON.stringify(gcAfterCtrl));
+  check("Ctrl+Enter: Google Chatで予約メニューを開かず通常送信する",
+    gcAfterCtrl.sends === 1 && gcAfterCtrl.scheduled === 0 && gcAfterCtrl.text === "", JSON.stringify(gcAfterCtrl));
+
+  await gc.evaluate(() => { document.querySelector('#send-now').disabled = true; });
+  await gc.keyboard.type("下書き");
+  await gc.keyboard.press("Control+Enter");
+  const gcDisabled = await gc.evaluate(() => ({
+    sends: window.__sendCount,
+    scheduled: window.__scheduleCount,
+    text: document.querySelector('[contenteditable="true"]').innerText
+  }));
+  check("Ctrl+Enter: Google Chatで通常送信が無効なら予約も送信もしない",
+    gcDisabled.sends === 1 && gcDisabled.scheduled === 0 && gcDisabled.text === "下書き", JSON.stringify(gcDisabled));
+  await gc.locator('[contenteditable="true"]').fill("");
 
   await gc.keyboard.type("改行");
   await gc.keyboard.press("Enter");
@@ -405,6 +427,7 @@ try {
 
   // Gemini相当: 日本語のaria-label「プロンプトを送信」しか無いボタンでも送信できる
   const gm = await context.newPage();
+  const gmCdp = await context.newCDPSession(gm);
   await gm.goto("https://gemini.google.com/app");
   await gm.waitForSelector(".ql-editor", { timeout: 8000 });
   await gm.click(".ql-editor");
@@ -413,10 +436,30 @@ try {
   await gm.waitForTimeout(200);
   const gmAfterCtrl = await gm.evaluate(() => ({
     sends: window.__sendCount,
-    text: document.querySelector(".ql-editor").innerText
+    text: document.querySelector(".ql-editor").innerText.trim()
   }));
   check("Ctrl+Enter: Geminiの「プロンプトを送信」ボタンでも送信できる",
     gmAfterCtrl.sends === 1 && gmAfterCtrl.text === "", JSON.stringify(gmAfterCtrl));
+
+  // Gemini相当: Enter改行後にIMEで1文字目（「か」= k→か）を入力しても「kか」に崩れない
+  await gm.click(".ql-editor");
+  await gm.keyboard.type("abc");
+  await gm.keyboard.press("Enter");
+  await gm.waitForTimeout(100);
+  await gmCdp.send("Input.imeSetComposition", { text: "k", selectionStart: 1, selectionEnd: 1 });
+  await gm.waitForTimeout(50);
+  await gmCdp.send("Input.imeSetComposition", { text: "か", selectionStart: 1, selectionEnd: 1 });
+  await gm.waitForTimeout(50);
+  await gmCdp.send("Input.insertText", { text: "か" });
+  await gm.waitForTimeout(50);
+  const gmAfterIme = await gm.evaluate(() => ({
+    sends: window.__sendCount,
+    shiftEnters: window.__shiftEnterCount,
+    html: document.querySelector(".ql-editor").innerHTML
+  }));
+  check("Ctrl+Enter: GeminiでEnter改行直後のIME1文字目変換が崩れない",
+    gmAfterIme.sends === 1 && gmAfterIme.shiftEnters === 1 && gmAfterIme.html === "<p>abc</p><p>か</p>",
+    JSON.stringify(gmAfterIme));
 
   // 6. 機能フラグ: オフにするとEnterはサイト既定の送信へ戻る
   if (extensionId) {

@@ -121,7 +121,17 @@ test("日本語・英語の送信ボタン表記を判定できる", async () =>
   }
 });
 
-test("送信はサイトの送信ボタン、見つからなければEnter合成で行う", async () => {
+test("Google Chatでは通常送信のラベルだけを受け付ける", async () => {
+  const { isGoogleChatSendLabel } = await loadCore();
+  for (const label of ["送信", "メッセージを送信（Enter）", "Send message", "Send (Ctrl+Enter)"]) {
+    assert.equal(isGoogleChatSendLabel(label), true, label);
+  }
+  for (const label of ["送信日時を設定", "送信を予約", "Send later", "Send options", "Schedule send", null]) {
+    assert.equal(isGoogleChatSendLabel(label), false, String(label));
+  }
+});
+
+test("通常送信ボタンがなければGoogle Chat以外はEnter合成を試す", async () => {
   const source = await readFile(new URL("../src/content/ctrl-enter.js", import.meta.url), "utf8");
   assert.match(source, /Core\.isSendLabel\(button\.getAttribute\("aria-label"\)\)/);
   assert.match(source, /for \(const selector of site\.sendButtons\)/);
@@ -129,11 +139,14 @@ test("送信はサイトの送信ボタン、見つからなければEnter合成
   assert.match(source, /const event = dispatchEnter\(composer\);/);
 });
 
-test("改行はShift+Enterの合成とexecCommandで行う", async () => {
+test("改行はShift+Enterの合成とexecCommandで行い、Geminiでは段落改行を優先する", async () => {
   const source = await readFile(new URL("../src/content/ctrl-enter.js", import.meta.url), "utf8");
   assert.match(source, /dispatchEnter\(composer, \{ shift: true \}\)/);
-  assert.match(source, /execCommand\("insertLineBreak"\)/);
-  assert.match(source, /execCommand\("insertText", false, "\\n"\)/);
+  assert.match(source, /keyCode:\s*13/);
+  assert.match(source, /which:\s*13/);
+  assert.match(source, /"insertParagraph"/);
+  assert.match(source, /"insertLineBreak"/);
+  assert.match(source, /"insertText", false, "\\n"/);
   assert.match(source, /setRangeText\("\\n", start, end, "end"\)/);
 });
 

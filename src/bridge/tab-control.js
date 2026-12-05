@@ -20,8 +20,15 @@ export function ordinaryWebUrl(value) {
   } catch { return null; }
 }
 
-function tabUrl(tab) {
-  return !tab?.incognito && !tab?.discarded && !tab?.pendingUrl && Number.isInteger(tab?.id) ? ordinaryWebUrl(tab.url) : null;
+function tabUrl(tab, diagnostics = false) {
+  return !tab?.incognito && (diagnostics || (!tab?.discarded && !tab?.frozen && !tab?.pendingUrl)) && Number.isInteger(tab?.id) ? ordinaryWebUrl(tab.url) : null;
+}
+
+export function tabLifecycle(tab, frame) {
+  if (tab.discarded === true) return 'discarded';
+  if (tab.frozen === true) return 'frozen';
+  if (tab.pendingUrl || tab.status === 'loading') return 'loading';
+  return frame?.url === tab.url && typeof frame.documentId === 'string' && frame.documentId ? 'ready' : 'unavailable';
 }
 
 export function trackedTab(ctx, tab, documentId) {
@@ -59,12 +66,19 @@ export async function executeTabCommand(ctx, command, isLive, startSharing) {
   requireLive();
   if (!hostPermission) throw new BridgeError('全ウェブサイトへのアクセスが許可されていません。');
   if (command.action === 'list') {
-    const tabs = (await chrome.tabs.query({ windowType: 'normal' })).filter(tabUrl);
+    const diagnostics = ctx.tabDiagnostics === true;
+    const tabs = (await chrome.tabs.query({ windowType: 'normal' })).filter((tab) => tabUrl(tab, diagnostics));
     requireLive();
     const selected = tabs.sort((a, b) => Number(b.active) - Number(a.active)).slice(0, MAX_TABS);
-    const frames = await Promise.all(selected.map(({ id }) => currentDocument(id)));
+    const frames = await Promise.all(selected.map((tab) => tabUrl(tab) ? currentDocument(tab.id) : null));
     requireLive();
-    return { tabs: selected.map((tab, index) => frames[index]?.url === tab.url ? trackedTab(ctx, tab, frames[index].documentId) : null).filter(Boolean) };
+    return { tabs: selected.flatMap((tab, index) => {
+      const frame = frames[index];
+      const lifecycle = tabLifecycle(tab, frame);
+      const item = frame?.url === tab.url && (!diagnostics || lifecycle === 'ready') ? trackedTab(ctx, tab, frame.documentId) : null;
+      if (!diagnostics) return item ? [item] : [];
+      return [{ ...(item ?? { tabId: null, origin: tabUrl(tab, true).origin, title: String(tab.title ?? '').slice(0, 200), active: tab.active === true }), lifecycle, indicator: ctx.indicatorFor(tab.id) }];
+    }) };
   }
   if (command.action === 'open') {
     const url = ordinaryWebUrl(command.args.url);

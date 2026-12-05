@@ -19,6 +19,19 @@ export function getEndpoint(input) {
   };
 }
 
+// 既存の中継でも使える到達確認。ペアリングは実行せず、鍵やコードを送らない。
+export async function relayReachable(endpoint, fetcher = fetch) {
+  try {
+    const response = await fetcher(`${endpoint.origin}/pair`, {
+      method: "HEAD", credentials: "omit", cache: "no-store", redirect: "error",
+      referrerPolicy: "no-referrer", signal: AbortSignal.timeout(2500)
+    });
+    return response.status === 403 || response.status === 405;
+  } catch {
+    return false;
+  }
+}
+
 export function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
