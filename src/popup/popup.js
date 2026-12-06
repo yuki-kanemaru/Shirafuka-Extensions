@@ -15,6 +15,7 @@ const featureBookwalker = $("#feature-bookwalker");
 const featureCtrlEnter = $("#feature-ctrl-enter");
 const featurePixivJump = $("#feature-pixiv-jump");
 const featureMomongaAd = $("#feature-momonga-ad");
+const featureMomongaReader = $("#feature-momonga-reader");
 
 let features = null;
 let activeTab = null;
@@ -121,6 +122,7 @@ function renderFeatures() {
   featureCtrlEnter.checked = features.ctrlEnterSend;
   featurePixivJump.checked = features.pixivDirectJump;
   featureMomongaAd.checked = features.momongaAdHide;
+  featureMomongaReader.checked = features.momongaReader;
 }
 
 function renderHint() {
@@ -142,9 +144,10 @@ function renderHint() {
     return;
   }
   if (isMomongaTab(activeTab)) {
-    hint.textContent = features.momongaAdHide
-      ? "このサイトの広告は自動で非表示になります。"
-      : "momon:GAの広告非表示は無効です。上のスイッチで有効にしてください。";
+    const notes = [];
+    notes.push(features.momongaReader ? "右下の「横読みで読む」から横読みビューアを開けます。" : "横読みビューアは無効です。上のスイッチで有効にしてください。");
+    notes.push(features.momongaAdHide ? "広告は自動で非表示になります。" : "広告非表示は無効です。");
+    hint.textContent = notes.join(" ");
     return;
   }
   hint.textContent = "Googleカレンダー・BookWalkerの作品一覧・対応チャットを開くと操作できます。";
@@ -219,12 +222,13 @@ featureBookwalker.addEventListener("change", () => { void updateFeature("bookwal
 featureCtrlEnter.addEventListener("change", () => { void updateFeature("ctrlEnterSend", featureCtrlEnter.checked); });
 featurePixivJump.addEventListener("change", () => { void updateFeature("pixivDirectJump", featurePixivJump.checked); });
 featureMomongaAd.addEventListener("change", () => { void updateFeature("momongaAdHide", featureMomongaAd.checked); });
+featureMomongaReader.addEventListener("change", () => { void updateFeature("momongaReader", featureMomongaReader.checked); });
 
 async function init() {
   try {
     features = await loadFeatures();
   } catch {
-    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true };
+    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true };
   }
   await render();
 }

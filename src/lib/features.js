@@ -8,7 +8,8 @@ export const FEATURE_DEFAULTS = Object.freeze({
   bookwalkerAllCheck: true,
   ctrlEnterSend: true,
   pixivDirectJump: true,
-  momongaAdHide: true
+  momongaAdHide: true,
+  momongaReader: true
 });
 
 export function normalizeFeatures(value) {
@@ -18,7 +19,8 @@ export function normalizeFeatures(value) {
     bookwalkerAllCheck: source.bookwalkerAllCheck !== false,
     ctrlEnterSend: source.ctrlEnterSend !== false,
     pixivDirectJump: source.pixivDirectJump !== false,
-    momongaAdHide: source.momongaAdHide !== false
+    momongaAdHide: source.momongaAdHide !== false,
+    momongaReader: source.momongaReader !== false
   };
 }
 

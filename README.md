@@ -7,8 +7,9 @@
 - **Ctrl+Enterで送信** — ChatGPT・Claude・Gemini・Google Chat で、Enterは改行、Ctrl+Enter（Macは⌘+Enter）で送信
 - **pixivの外部リンクを直接開く** — 「pixivから別のサイトにジャンプしようとしています」の確認ページ（`jump.php`）を飛ばして、リンク先へそのまま移動
 - **とあるサイトの広告を消してるよ！** — 詳細は割愛
+- **momon:GAの横読みビューア** — 作品ページ右下の「📖 横読みで読む」ボタンで、縦スクロールのページをBOOK☆WALKER風の横めくりビューアで開く
 
-上記5機能はポップアップのスイッチで個別に無効化できます。
+上記6機能はポップアップのスイッチで個別に無効化できます。
 
 - **DSHブラウザ共有** — 明示的に共有したページをDSHから読み取り・スクロール。Tailscaleでつながった端末のブラウザも、名前を指定して切り替えられます。利用には[中継とDSH用バンドルの導入](docs/browser-bridge-setup.md)が必要です。
 
@@ -80,6 +81,8 @@ src/
     bookwalker.css            ボタンのスタイル
     ctrl-enter-core.js        対象サイト定義とキー判定（DOM非依存）
     ctrl-enter.js             Enter=改行 / Ctrl+Enter=送信の組み込み
+    momonga-adblock.js        とあるサイトの広告除去
+    momonga-reader.js         とあるサイトの横めくりビューア
   lib/
     features.js               機能フラグ（ポップアップ側）
     messages.js               メッセージ種別（`presets:` 名前空間）

@@ -9,7 +9,8 @@
     bookwalkerAllCheck: true,
     ctrlEnterSend: true,
     pixivDirectJump: true,
-    momongaAdHide: true
+    momongaAdHide: true,
+    momongaReader: true
   });
 
   function normalizeFeatures(value) {
@@ -19,7 +20,8 @@
       bookwalkerAllCheck: source.bookwalkerAllCheck !== false,
       ctrlEnterSend: source.ctrlEnterSend !== false,
       pixivDirectJump: source.pixivDirectJump !== false,
-      momongaAdHide: source.momongaAdHide !== false
+      momongaAdHide: source.momongaAdHide !== false,
+      momongaReader: source.momongaReader !== false
     };
   }
 
