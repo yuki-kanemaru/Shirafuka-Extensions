@@ -13,6 +13,7 @@ const hint = $("#hint");
 const featureCalendar = $("#feature-calendar");
 const featureBookwalker = $("#feature-bookwalker");
 const featureCtrlEnter = $("#feature-ctrl-enter");
+const featurePixivJump = $("#feature-pixiv-jump");
 
 let features = null;
 let activeTab = null;
@@ -116,6 +117,7 @@ function renderFeatures() {
   featureCalendar.checked = features.calendarPresets;
   featureBookwalker.checked = features.bookwalkerAllCheck;
   featureCtrlEnter.checked = features.ctrlEnterSend;
+  featurePixivJump.checked = features.pixivDirectJump;
 }
 
 function renderHint() {
@@ -206,12 +208,13 @@ bookingPagesToggle.addEventListener("change", async () => {
 featureCalendar.addEventListener("change", () => { void updateFeature("calendarPresets", featureCalendar.checked); });
 featureBookwalker.addEventListener("change", () => { void updateFeature("bookwalkerAllCheck", featureBookwalker.checked); });
 featureCtrlEnter.addEventListener("change", () => { void updateFeature("ctrlEnterSend", featureCtrlEnter.checked); });
+featurePixivJump.addEventListener("change", () => { void updateFeature("pixivDirectJump", featurePixivJump.checked); });
 
 async function init() {
   try {
     features = await loadFeatures();
   } catch {
-    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true };
+    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true };
   }
   await render();
 }

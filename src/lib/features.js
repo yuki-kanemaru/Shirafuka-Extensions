@@ -6,7 +6,8 @@ export const FEATURE_KEY = "shirafuka.features";
 export const FEATURE_DEFAULTS = Object.freeze({
   calendarPresets: true,
   bookwalkerAllCheck: true,
-  ctrlEnterSend: true
+  ctrlEnterSend: true,
+  pixivDirectJump: true
 });
 
 export function normalizeFeatures(value) {
@@ -14,7 +15,8 @@ export function normalizeFeatures(value) {
   return {
     calendarPresets: source.calendarPresets !== false,
     bookwalkerAllCheck: source.bookwalkerAllCheck !== false,
-    ctrlEnterSend: source.ctrlEnterSend !== false
+    ctrlEnterSend: source.ctrlEnterSend !== false,
+    pixivDirectJump: source.pixivDirectJump !== false
   };
 }
 

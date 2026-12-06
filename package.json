@@ -1,6 +1,6 @@
 {
   "name": "shirafuka-extensions",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "自作Chrome拡張（カレンダープリセット・BookWalker一括チェック・Ctrl+Enter送信）の統合版",
@@ -10,7 +10,7 @@
     "test:bridge:page": "node tests/browser/bridge-page.mjs",
     "test:bridge:e2e": "node tests/browser/bridge-e2e.mjs",
     "test:bridge:tabs": "node tests/browser/bridge-e2e.mjs --tabs",
-    "check": "node --check src/content/shared.js && node --check src/content/calendar-dom-adapter.js && node --check src/content/calendar.js && node --check src/content/bookwalker.js && node --check src/content/ctrl-enter-core.js && node --check src/content/ctrl-enter.js && node --check src/lib/messages.js && node --check src/lib/preset.js && node --check src/lib/features.js && node --check src/popup/popup.js && node --check src/popup/bridge-ui.js && node --check src/popup/bridge-ui-common.js && node --check src/popup/bridge-settings.js && node --check src/bridge/connection.js && node --check src/bridge/page-agent.js && node --check src/bridge/tab-control.js && node --check src/bridge/worker.js && node --check browser-relay/cli.js && node --check browser-relay/relay.js"
+    "check": "node --check src/content/shared.js && node --check src/content/calendar-dom-adapter.js && node --check src/content/calendar.js && node --check src/content/bookwalker.js && node --check src/content/ctrl-enter-core.js && node --check src/content/ctrl-enter.js && node --check src/content/pixiv-jump.js && node --check src/lib/messages.js && node --check src/lib/preset.js && node --check src/lib/features.js && node --check src/popup/popup.js && node --check src/popup/bridge-ui.js && node --check src/popup/bridge-ui-common.js && node --check src/popup/bridge-settings.js && node --check src/bridge/connection.js && node --check src/bridge/page-agent.js && node --check src/bridge/tab-control.js && node --check src/bridge/worker.js && node --check browser-relay/cli.js && node --check browser-relay/relay.js"
   },
   "engines": {
     "node": ">=20"

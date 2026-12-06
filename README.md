@@ -5,8 +5,9 @@
 - **カレンダープリセット** — Googleカレンダーの表示カレンダーを、名前を付けた組み合わせで一発切り替え
 - **BookWalker 一括チェック** — 作品一覧ページで「全てチェック」ボタンを押すと、購入対象をまとめて選択
 - **Ctrl+Enterで送信** — ChatGPT・Claude・Gemini・Google Chat で、Enterは改行、Ctrl+Enter（Macは⌘+Enter）で送信
+- **pixivの外部リンクを直接開く** — 「pixivから別のサイトにジャンプしようとしています」の確認ページ（`jump.php`）を飛ばして、リンク先へそのまま移動
 
-上記3機能はポップアップのスイッチで個別に無効化できます。
+上記4機能はポップアップのスイッチで個別に無効化できます。
 
 - **DSHブラウザ共有** — 明示的に共有したページをDSHから読み取り・スクロール。Tailscaleでつながった端末のブラウザも、名前を指定して切り替えられます。利用には[中継とDSH用バンドルの導入](docs/browser-bridge-setup.md)が必要です。
 
@@ -116,6 +117,7 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 - `storage` — プリセットと機能フラグの保存
 - `https://calendar.google.com/*` — プリセット欄の挿入と表示カレンダーの切り替え
 - `https://bookwalker.jp/*` — 「全てチェック」ボタンの挿入
+- `https://www.pixiv.net/jump.php*` — 外部リンク確認ページからリンク先への移動
 - `https://chatgpt.com/*` `https://chat.openai.com/*` `https://claude.ai/*` `https://gemini.google.com/*` `https://chat.google.com/*` `https://mail.google.com/chat/*` — Ctrl+Enter送信の組み込み
 
 - `activeTab`・`scripting`・`webNavigation` — DSHで共有するときだけ選んだ文書を操作し、ページ遷移を検知して共有を終了

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Shirafuka Extensions",
-  "version": "1.3.2",
-  "description": "Googleカレンダーのプリセット切替、BookWalkerの一括チェック、Ctrl+Enter送信、DSHへのブラウザ共有をまとめた拡張機能です。",
+  "version": "1.4.0",
+  "description": "Googleカレンダーのプリセット切替、BookWalkerの一括チェック、Ctrl+Enter送信、pixiv外部リンクの直接移動、DSHへのブラウザ共有をまとめた拡張機能です。",
   "icons": {
     "16": "src/icons/icon-16.png",
     "32": "src/icons/icon-32.png",
@@ -19,6 +19,7 @@
   "host_permissions": [
     "https://calendar.google.com/*",
     "https://bookwalker.jp/*",
+    "https://www.pixiv.net/jump.php*",
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
     "https://claude.ai/*",
@@ -67,6 +68,11 @@
         "src/content/ctrl-enter-core.js",
         "src/content/ctrl-enter.js"
       ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.pixiv.net/jump.php*"],
+      "js": ["src/content/shared.js", "src/content/pixiv-jump.js"],
       "run_at": "document_start"
     }
   ]
