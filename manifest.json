@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Shirafuka Extensions",
-  "version": "1.4.0",
-  "description": "Googleカレンダーのプリセット切替、BookWalkerの一括チェック、Ctrl+Enter送信、pixiv外部リンクの直接移動、DSHへのブラウザ共有をまとめた拡張機能です。",
+  "version": "1.5.0",
+  "description": "Googleカレンダーのプリセット切替、BookWalkerの一括チェック、Ctrl+Enter送信、pixiv外部リンクの直接移動、momon:GAの広告非表示、DSHへのブラウザ共有をまとめた拡張機能です。",
   "icons": {
     "16": "src/icons/icon-16.png",
     "32": "src/icons/icon-32.png",
@@ -10,8 +10,17 @@
     "128": "src/icons/icon-128.png"
   },
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "activeTab", "scripting", "webNavigation", "tabGroups"],
+  "permissions": ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest"],
   "optional_host_permissions": ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ruleset_adblock",
+        "enabled": true,
+        "path": "rules/adblock.json"
+      }
+    ]
+  },
   "background": {
     "service_worker": "src/bridge/worker.js",
     "type": "module"
@@ -25,7 +34,8 @@
     "https://claude.ai/*",
     "https://gemini.google.com/*",
     "https://chat.google.com/*",
-    "https://mail.google.com/chat/*"
+    "https://mail.google.com/chat/*",
+    "https://momon-ga.com/*"
   ],
   "action": {
     "default_title": "Shirafuka Extensions",
@@ -73,6 +83,11 @@
     {
       "matches": ["https://www.pixiv.net/jump.php*"],
       "js": ["src/content/shared.js", "src/content/pixiv-jump.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://momon-ga.com/*"],
+      "js": ["src/content/shared.js", "src/content/momonga-adblock.js"],
       "run_at": "document_start"
     }
   ]

@@ -14,6 +14,7 @@ const featureCalendar = $("#feature-calendar");
 const featureBookwalker = $("#feature-bookwalker");
 const featureCtrlEnter = $("#feature-ctrl-enter");
 const featurePixivJump = $("#feature-pixiv-jump");
+const featureMomongaAd = $("#feature-momonga-ad");
 
 let features = null;
 let activeTab = null;
@@ -24,6 +25,7 @@ const CHAT_SITE_PATTERN = /^https:\/\/(?:chatgpt\.com|chat\.openai\.com|claude\.
 const isCalendarTab = (tab) => Boolean(tab?.url?.startsWith("https://calendar.google.com/"));
 const isBookwalkerListTab = (tab) => Boolean(tab?.url && /^https:\/\/bookwalker\.jp\/series\/[^/]+\/list\//.test(tab.url));
 const isChatTab = (tab) => Boolean(tab?.url && CHAT_SITE_PATTERN.test(tab.url));
+const isMomongaTab = (tab) => Boolean(tab?.url?.startsWith("https://momon-ga.com/"));
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -118,6 +120,7 @@ function renderFeatures() {
   featureBookwalker.checked = features.bookwalkerAllCheck;
   featureCtrlEnter.checked = features.ctrlEnterSend;
   featurePixivJump.checked = features.pixivDirectJump;
+  featureMomongaAd.checked = features.momongaAdHide;
 }
 
 function renderHint() {
@@ -136,6 +139,12 @@ function renderHint() {
     hint.textContent = features.ctrlEnterSend
       ? "Enterは改行、Ctrl+Enter（Macは⌘+Enter）で送信します。"
       : "Ctrl+Enter送信は無効です。上のスイッチで有効にしてください。";
+    return;
+  }
+  if (isMomongaTab(activeTab)) {
+    hint.textContent = features.momongaAdHide
+      ? "このサイトの広告は自動で非表示になります。"
+      : "momon:GAの広告非表示は無効です。上のスイッチで有効にしてください。";
     return;
   }
   hint.textContent = "Googleカレンダー・BookWalkerの作品一覧・対応チャットを開くと操作できます。";
@@ -209,12 +218,13 @@ featureCalendar.addEventListener("change", () => { void updateFeature("calendarP
 featureBookwalker.addEventListener("change", () => { void updateFeature("bookwalkerAllCheck", featureBookwalker.checked); });
 featureCtrlEnter.addEventListener("change", () => { void updateFeature("ctrlEnterSend", featureCtrlEnter.checked); });
 featurePixivJump.addEventListener("change", () => { void updateFeature("pixivDirectJump", featurePixivJump.checked); });
+featureMomongaAd.addEventListener("change", () => { void updateFeature("momongaAdHide", featureMomongaAd.checked); });
 
 async function init() {
   try {
     features = await loadFeatures();
   } catch {
-    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true };
+    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true };
   }
   await render();
 }

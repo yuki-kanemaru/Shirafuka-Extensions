@@ -120,6 +120,7 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 - `https://www.pixiv.net/jump.php*` — 外部リンク確認ページからリンク先への移動
 - `https://chatgpt.com/*` `https://chat.openai.com/*` `https://claude.ai/*` `https://gemini.google.com/*` `https://chat.google.com/*` `https://mail.google.com/chat/*` — Ctrl+Enter送信の組み込み
 
+- `declarativeNetRequest` — 広告配信ドメインへのリクエストをブロックします。ルールは `rules/adblock.json` にあります。
 - `activeTab`・`scripting`・`webNavigation` — DSHで共有するときだけ選んだ文書を操作し、ページ遷移を検知して共有を終了
 - `http://127.0.0.1/*` と `https://*.ts.net/*`（任意） — 設定時に許可した中継へ接続。
 - HTTP/HTTPSの全サイト（任意） — 「DSHから新規・既存タブを使う」をオンにする場合だけ要求します。オフでも手動共有が使えます。`debugger` 権限は使いません。

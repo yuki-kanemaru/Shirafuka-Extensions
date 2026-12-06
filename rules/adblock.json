@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": ["glimmersmugglingsullen.com"],
+      "resourceTypes": ["script"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": ["img.dsp.promo-sp.com", "js.ssp.promo-sp.com", "tr.dsp.promo-sp.com"],
+      "resourceTypes": ["image", "script", "sub_frame", "xmlhttprequest"]
+    }
+  }
+]

@@ -8,7 +8,8 @@
     calendarPresets: true,
     bookwalkerAllCheck: true,
     ctrlEnterSend: true,
-    pixivDirectJump: true
+    pixivDirectJump: true,
+    momongaAdHide: true
   });
 
   function normalizeFeatures(value) {
@@ -17,7 +18,8 @@
       calendarPresets: source.calendarPresets !== false,
       bookwalkerAllCheck: source.bookwalkerAllCheck !== false,
       ctrlEnterSend: source.ctrlEnterSend !== false,
-      pixivDirectJump: source.pixivDirectJump !== false
+      pixivDirectJump: source.pixivDirectJump !== false,
+      momongaAdHide: source.momongaAdHide !== false
     };
   }
 

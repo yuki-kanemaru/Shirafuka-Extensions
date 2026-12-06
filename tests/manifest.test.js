@@ -5,8 +5,8 @@ import { access, readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 
 test("通常のウェブサイト全体へのアクセスは任意権限として宣言する", () => {
-  assert.equal(manifest.version, "1.4.0");
-  assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups"]);
+  assert.equal(manifest.version, "1.5.0");
+  assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest"]);
   assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"]);
   assert.deepEqual(manifest.host_permissions, [
     "https://calendar.google.com/*",
@@ -17,7 +17,8 @@ test("通常のウェブサイト全体へのアクセスは任意権限とし�
     "https://claude.ai/*",
     "https://gemini.google.com/*",
     "https://chat.google.com/*",
-    "https://mail.google.com/chat/*"
+    "https://mail.google.com/chat/*",
+    "https://momon-ga.com/*"
   ]);
   assert.equal("oauth2" in manifest, false);
   assert.deepEqual(manifest.background, { service_worker: "src/bridge/worker.js", type: "module" });
