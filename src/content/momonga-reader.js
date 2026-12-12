@@ -7,6 +7,7 @@
   const KEY_RTL = "mga-hreader-rtl";
   const KEY_SPREAD = "mga-hreader-spread";
   const KEY_FIT = "mga-hreader-fit";
+  const KEY_ANIM = "mga-hreader-anim";
   const STYLE_ID = "mga-hreader-style";
   const progressKey = () => "mga-hreader-progress:" + location.pathname;
 
@@ -18,6 +19,7 @@
   #mga-hreader .mga-stage { position: relative; flex: 1; overflow: hidden; touch-action: pan-y; cursor: grab; }
   #mga-hreader .mga-track { display: flex; height: 100%; width: 100%;
                 transition: transform .28s cubic-bezier(.25,.1,.25,1); will-change: transform; }
+  #mga-hreader.mga-no-anim .mga-track { transition: none !important; }
   #mga-hreader .mga-slot { flex: 0 0 100%; width: 100%; height: 100%; display: flex;
                 justify-content: center; overflow: hidden; }
   #mga-hreader.mga-fit-width .mga-slot { overflow-y: auto; }
@@ -148,6 +150,7 @@
       rtl: LS.get(KEY_RTL, true),          // 日本語漫画の既定: 右から左
       spread: LS.get(KEY_SPREAD, false),
       fit: LS.get(KEY_FIT, "contain"),     // 'contain' | 'width'
+      anim: LS.get(KEY_ANIM, "slide") === "instant" ? "instant" : "slide", // 'slide' | 'instant'
       views: [],
       viewIdx: 0,
       wheelAcc: 0
@@ -188,6 +191,7 @@
         <button type="button" class="mga-btn dir"></button>
         <button type="button" class="mga-btn spread-btn"></button>
         <button type="button" class="mga-btn fit-btn"></button>
+        <button type="button" class="mga-btn anim-btn" title="ページ切替の演出（スライド / 即時切替）"></button>
         <label class="mga-auto-label"><input type="checkbox" class="mga-auto-chk">次回から自動で横読み</label>
       </div>`;
     document.body.appendChild(viewer);
@@ -215,6 +219,7 @@
       state.views = buildViews(pages.length, state.spread);
       viewer.classList.toggle("mga-rtl", state.rtl);
       viewer.classList.toggle("mga-fit-width", state.fit === "width");
+      viewer.classList.toggle("mga-no-anim", state.anim === "instant");
 
       track.innerHTML = "";
       // RTL時は右端が1ページ目になるよう逆順で配置し、visualIndex() と位置を一致させる。
@@ -245,10 +250,11 @@
     }
 
     function updateTransform(animate = true) {
-      track.style.transition = animate ? "" : "none";
+      const shouldAnimate = animate && state.anim !== "instant";
+      track.style.transition = shouldAnimate ? "" : "none";
       const vi = visualIndex();
       track.style.transform = `translateX(${-vi * 100}%)`;
-      if (!animate && typeof requestAnimationFrame === "function") {
+      if (!shouldAnimate && state.anim !== "instant" && typeof requestAnimationFrame === "function") {
         requestAnimationFrame(() => {
           track.style.transition = "";
         });
@@ -263,6 +269,7 @@
       $(".dir").textContent = state.rtl ? "右→左" : "左→右";
       $(".spread-btn").textContent = state.spread ? "見開き" : "単ページ";
       $(".fit-btn").textContent = state.fit === "width" ? "幅合わせ" : "縦横合わせ";
+      $(".anim-btn").textContent = state.anim === "instant" ? "即時切替" : "スライド";
     }
 
     function preload() {
@@ -350,6 +357,13 @@
       state.fit = state.fit === "width" ? "contain" : "width";
       LS.set(KEY_FIT, state.fit);
       render();
+    });
+    $(".anim-btn").addEventListener("click", () => {
+      state.anim = state.anim === "instant" ? "slide" : "instant";
+      LS.set(KEY_ANIM, state.anim);
+      viewer.classList.toggle("mga-no-anim", state.anim === "instant");
+      track.style.transition = state.anim === "instant" ? "none" : "";
+      updateBar();
     });
 
     function onKeyDown(event) {

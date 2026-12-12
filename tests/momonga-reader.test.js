@@ -109,3 +109,10 @@ test("RTL時は見開きスロットにrow-reverseを適用し、トラック配
   assert.match(source, /#mga-hreader\.mga-rtl\s+\.mga-slot/);
   assert.match(source, /\[\.\.\.state\.views\]\.reverse\(\)/);
 });
+
+test("スライドと即時切替のモード切替・保存・CSS無効化を備える", () => {
+  assert.match(source, /KEY_ANIM\s*=\s*"mga-hreader-anim"/);
+  assert.match(source, /#mga-hreader\.mga-no-anim\s+\.mga-track\s*\{\s*transition:\s*none\s*!important;/);
+  assert.match(source, /class="mga-btn anim-btn"/);
+  assert.match(source, /即時切替/);
+});
