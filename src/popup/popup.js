@@ -21,7 +21,7 @@ let features = null;
 let activeTab = null;
 
 // manifest.json の content_scripts（ctrl-enter.js）と同じ対象。増やすときは両方を揃える。
-const CHAT_SITE_PATTERN = /^https:\/\/(?:chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|chat\.google\.com|mail\.google\.com\/chat)\//;
+const CHAT_SITE_PATTERN = /^https:\/\/(?:chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|chat\.google\.com|mail\.google\.com\/chat|(?:www\.)?muse\.ai)\//;
 
 const isCalendarTab = (tab) => Boolean(tab?.url?.startsWith("https://calendar.google.com/"));
 const isBookwalkerListTab = (tab) => Boolean(tab?.url && /^https:\/\/bookwalker\.jp\/series\/[^/]+\/list\//.test(tab.url));

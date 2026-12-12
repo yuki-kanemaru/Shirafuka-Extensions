@@ -4,10 +4,10 @@
 
 - **カレンダープリセット** — Googleカレンダーの表示カレンダーを、名前を付けた組み合わせで一発切り替え
 - **BookWalker 一括チェック** — 作品一覧ページで「全てチェック」ボタンを押すと、購入対象をまとめて選択
-- **Ctrl+Enterで送信** — ChatGPT・Claude・Gemini・Google Chat で、Enterは改行、Ctrl+Enter（Macは⌘+Enter）で送信
+- **Ctrl+Enterで送信** — ChatGPT・Claude・Gemini・Google Chat・Muse で、Enterは改行、Ctrl+Enter（Macは⌘+Enter）で送信
 - **pixivの外部リンクを直接開く** — 「pixivから別のサイトにジャンプしようとしています」の確認ページ（`jump.php`）を飛ばして、リンク先へそのまま移動
 - **とあるサイトの広告を消してるよ！** — 詳細は割愛
-- **momon:GAの横読みビューア** — 作品ページ右下の「📖 横読みで読む」ボタンで、縦スクロールのページをBOOK☆WALKER風の横めくりビューアで開く
+- **横読みビューア** — 作品ページ右下の「📖 横読みで読む」ボタンで、縦スクロールのページをBOOK☆WALKER風の横めくりビューアで開く
 
 上記6機能はポップアップのスイッチで個別に無効化できます。
 
@@ -122,7 +122,7 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 - `https://calendar.google.com/*` — プリセット欄の挿入と表示カレンダーの切り替え
 - `https://bookwalker.jp/*` — 「全てチェック」ボタンの挿入
 - `https://www.pixiv.net/jump.php*` — 外部リンク確認ページからリンク先への移動
-- `https://chatgpt.com/*` `https://chat.openai.com/*` `https://claude.ai/*` `https://gemini.google.com/*` `https://chat.google.com/*` `https://mail.google.com/chat/*` — Ctrl+Enter送信の組み込み
+- `https://chatgpt.com/*` `https://chat.openai.com/*` `https://claude.ai/*` `https://gemini.google.com/*` `https://chat.google.com/*` `https://mail.google.com/chat/*` `https://muse.ai/*` `https://www.muse.ai/*` — Ctrl+Enter送信の組み込み
 
 - `declarativeNetRequest` — 広告配信ドメインへのリクエストをブロックします。ルールは `rules/adblock.json` にあります。
 - `activeTab`・`scripting`・`webNavigation` — DSHで共有するときだけ選んだ文書を操作し、ページ遷移を検知して共有を終了

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Shirafuka Extensions",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Googleカレンダーのプリセット切替、BookWalkerの一括チェック、Ctrl+Enter送信、pixiv外部リンクの直接移動、momon:GAの広告非表示と横読みビューア、DSHへのブラウザ共有をまとめた拡張機能です。",
   "icons": {
     "16": "src/icons/icon-16.png",
@@ -35,6 +35,8 @@
     "https://gemini.google.com/*",
     "https://chat.google.com/*",
     "https://mail.google.com/chat/*",
+    "https://muse.ai/*",
+    "https://www.muse.ai/*",
     "https://momon-ga.com/*"
   ],
   "action": {
@@ -71,7 +73,9 @@
         "https://claude.ai/*",
         "https://gemini.google.com/*",
         "https://chat.google.com/*",
-        "https://mail.google.com/chat/*"
+        "https://mail.google.com/chat/*",
+        "https://muse.ai/*",
+        "https://www.muse.ai/*"
       ],
       "js": [
         "src/content/shared.js",

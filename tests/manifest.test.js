@@ -5,7 +5,7 @@ import { access, readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 
 test("通常のウェブサイト全体へのアクセスは任意権限として宣言する", () => {
-  assert.equal(manifest.version, "1.6.0");
+  assert.equal(manifest.version, "1.7.0");
   assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest"]);
   assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"]);
   assert.deepEqual(manifest.host_permissions, [
@@ -18,6 +18,8 @@ test("通常のウェブサイト全体へのアクセスは任意権限とし�
     "https://gemini.google.com/*",
     "https://chat.google.com/*",
     "https://mail.google.com/chat/*",
+    "https://muse.ai/*",
+    "https://www.muse.ai/*",
     "https://momon-ga.com/*"
   ]);
   assert.equal("oauth2" in manifest, false);
@@ -40,7 +42,7 @@ test("ManifestはカレンダーとBookWalkerのContent Scriptを登録する", 
   assert.deepEqual(bookwalker.css, ["src/content/bookwalker.css"]);
 });
 
-test("Manifestは4つのチャットサイトへCtrl+Enter送信のContent Scriptを登録する", () => {
+test("Manifestは5つのチャットサイトへCtrl+Enter送信のContent Scriptを登録する", () => {
   const chat = manifest.content_scripts.find((script) => script.js.includes("src/content/ctrl-enter.js"));
   assert.ok(chat, "ctrl-enter.js が登録されている");
   assert.deepEqual(chat.matches, [
@@ -49,7 +51,9 @@ test("Manifestは4つのチャットサイトへCtrl+Enter送信のContent Scrip
     "https://claude.ai/*",
     "https://gemini.google.com/*",
     "https://chat.google.com/*",
-    "https://mail.google.com/chat/*"
+    "https://mail.google.com/chat/*",
+    "https://muse.ai/*",
+    "https://www.muse.ai/*"
   ]);
   assert.deepEqual(chat.js, [
     "src/content/shared.js",

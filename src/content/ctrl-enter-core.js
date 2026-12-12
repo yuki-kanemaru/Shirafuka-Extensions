@@ -44,6 +44,18 @@
       ])
     },
     {
+      id: "muse",
+      label: "Muse",
+      hosts: Object.freeze(["muse.ai", "www.muse.ai"]),
+      // 日本語UIの送信ボタンは「送信」（2026-12-12に実画面で確認）。入力があるときだけ表示される。
+      sendButtons: Object.freeze([
+        'button[aria-label="送信"]',
+        'button[aria-label="Send"]',
+        'button[aria-label="Send message"]',
+        '[data-testid="send-button"]'
+      ])
+    },
+    {
       id: "googlechat",
       label: "Google Chat",
       hosts: Object.freeze(["chat.google.com", "mail.google.com"]),

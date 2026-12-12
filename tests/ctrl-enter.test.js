@@ -30,6 +30,8 @@ test("対応4サイトのホストだけを解決する", async () => {
   assert.equal(core.siteId("https://gemini.google.com/app"), "gemini");
   assert.equal(core.siteId("https://chat.google.com/room/abc"), "googlechat");
   assert.equal(core.siteId("https://mail.google.com/chat/u/0/#chat/space/abc"), "googlechat");
+  assert.equal(core.siteId("https://muse.ai/"), "muse");
+  assert.equal(core.siteId("https://www.muse.ai/chat/abc"), "muse");
 });
 
 test("Gmailのメール画面など対象外のURLは解決しない", async () => {
@@ -40,6 +42,7 @@ test("Gmailのメール画面など対象外のURLは解決しない", async () 
     "https://chatgpt.com.evil.example/",
     "http://chatgpt.com/",
     "https://claude.ai.evil.example/",
+    "https://muse.ai.evil.example/",
     "not a url",
     ""
   ]) {
@@ -80,7 +83,7 @@ test("全サイトに送信ボタンの手掛かりがある", async () => {
   // vm の別realmで作られた配列はプロトタイプが異なるため、ホスト側の配列へ作り直す。
   assert.deepEqual(
     Array.from(core.SITES, (site) => site.id),
-    ["chatgpt", "claude", "gemini", "googlechat"]
+    ["chatgpt", "claude", "gemini", "muse", "googlechat"]
   );
   for (const site of core.SITES) {
     assert.ok(site.hosts.length > 0, `${site.id}: hosts`);

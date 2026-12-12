@@ -1,6 +1,6 @@
 {
   "name": "shirafuka-extensions",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "description": "自作Chrome拡張（カレンダープリセット・BookWalker一括チェック・Ctrl+Enter送信・momon:GA広告非表示）の統合版",
