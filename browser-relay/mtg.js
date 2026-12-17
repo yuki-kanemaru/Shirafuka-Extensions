@@ -39,7 +39,7 @@ function folderTime(ms) {
   return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 }
 
-export function createMtg({ mtgHome, devices, helpers, maxDurationMs = MTG_MAX_DURATION_MS, idleTimeoutMs = MTG_IDLE_TIMEOUT_MS }) {
+export function createMtg({ mtgHome, devices, helpers, maxDurationMs = MTG_MAX_DURATION_MS, idleTimeoutMs = MTG_IDLE_TIMEOUT_MS, onChunk = () => {} }) {
   const { json, bodyJson, checked, singleHeader, RequestError } = helpers;
   const sessions = new Map(); // sessionId -> session
   const byDevice = new Map(); // deviceId -> session
@@ -183,6 +183,7 @@ export function createMtg({ mtgHome, devices, helpers, maxDurationMs = MTG_MAX_D
     session.chunks.push(record);
     try { appendFileSync(join(session.dir, 'chunks.jsonl'), `${JSON.stringify(record)}\n`, { mode: 0o600 }); } catch { /* session.json に残る。 */ }
     writeMeta(session);
+    try { onChunk(session.sessionId, record); } catch { /* 文字起こしの通知失敗で受理を失敗させない。 */ }
     return json(res, 200, { sessionId: session.sessionId, speaker, seq, duplicate: false });
   }
 

@@ -68,7 +68,7 @@ test('端末DBにはハッシュだけ保存し、再起動後は端末のみ復
   t.after(() => client.close());
   await client.connect(transport);
   assert.equal(transport.sessionId, undefined);
-  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ['list_shared_pages', 'read_page', 'scroll_page', 'click_element', 'fill_draft', 'list_browsers', 'list_tabs', 'open_tab', 'use_tab']);
+  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ['list_shared_pages', 'read_page', 'scroll_page', 'click_element', 'fill_draft', 'list_browsers', 'list_tabs', 'open_tab', 'use_tab', 'mtg_latest']);
   const checked = await client.callTool({ name: 'list_shared_pages', arguments: {} });
   assert.deepEqual(JSON.parse(checked.content[0].text), []);
   const disconnected = once(second, 'close');

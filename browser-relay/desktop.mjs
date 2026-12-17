@@ -4,12 +4,15 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { homedir } from 'node:os';
 import { startRelay, PRIVATE_PORT } from './relay.js';
+import { mtgCleanup, mtgLatest } from './transcribe.js';
 
 const ADMIN_REF = 'SHIRAFUKA_BROWSER_BRIDGE_TOKEN';
 const MCP_REF = 'SHIRAFUKA_BROWSER_MCP_TOKEN';
-const usage = 'start / list / pair <拡張ID> / probe';
+const usage = 'start / list / pair <拡張ID> / probe / scopes <端末ID> <bridge,mtg> / mtg-sessions / mtg-latest [分] / mtg-cleanup <日数> [apply]';
 const endpoint = `http://127.0.0.1:${PRIVATE_PORT}`;
+const mtgHome = path.join(homedir(), '.shirafuka-browser-bridge', 'mtg');
 
 async function credentials() {
   if (!process.env.DSH_INSTALL_DIR || !process.env.DSH_HOME) throw new Error('DSHの起動元を確認できません。');
@@ -44,8 +47,24 @@ async function fetchAdmin(auth, route, init = {}) {
 }
 
 async function main() {
-  const [command, id, extra] = process.argv.slice(2);
-  if (!['start', 'pair', 'list', 'probe'].includes(command) || extra !== undefined || (command === 'pair' ? !/^[a-p]{32}$/.test(id ?? '') : id !== undefined)) throw new Error(usage);
+  const [command, id, extra, more] = process.argv.slice(2);
+  const valid = more === undefined && (
+    (['start', 'list', 'probe', 'mtg-sessions'].includes(command) && id === undefined && extra === undefined)
+    || (command === 'pair' && /^[a-p]{32}$/.test(id ?? '') && extra === undefined)
+    || (command === 'scopes' && /^[A-Za-z0-9_-]{1,128}$/.test(id ?? '') && /^(?:bridge|mtg|bridge,mtg|mtg,bridge)$/.test(extra ?? ''))
+    || (command === 'mtg-latest' && (id === undefined || /^\d{1,3}$/.test(id)) && extra === undefined)
+    || (command === 'mtg-cleanup' && /^\d{1,4}$/.test(id ?? '') && (extra === undefined || extra === 'apply')));
+  if (!valid) throw new Error(usage);
+  // ファイルだけを読む操作は管理資格情報を使わない。
+  if (command === 'mtg-latest') {
+    const minutes = id === undefined ? 10 : Number(id);
+    if (minutes < 1 || minutes > 180) throw new Error(usage);
+    const result = mtgLatest({ mtgHome, minutes });
+    console.log(JSON.stringify(result));
+    if (!result.ok) process.exitCode = 2;
+    return;
+  }
+  if (command === 'mtg-cleanup') { console.log(JSON.stringify(mtgCleanup({ mtgHome, days: Number(id), apply: extra === 'apply' }))); return; }
   const ctx = await credentials();
   try {
     if (command === 'start') {
@@ -56,6 +75,7 @@ async function main() {
       process.once('SIGINT', () => { void relay.close(); });
       process.once('SIGTERM', () => { void relay.close(); });
       console.log('ローカル中継起動: 拡張 127.0.0.1:52863 / DSH 127.0.0.1:52864');
+      console.log(relay.transcriber ? (relay.transcribing ? 'MTG文字起こし: 有効' : 'MTG文字起こし: 別プロセスが処理中のため待機') : 'MTG文字起こし: 無効（mtg-transcribe.json なし）');
       return;
     }
     if (command === 'probe') {
@@ -69,6 +89,17 @@ async function main() {
       return;
     }
     const auth = await managedKey(ctx, ADMIN_REF, false);
+    if (command === 'scopes') {
+      const scopes = extra.split(',');
+      const device = await fetchAdmin(auth, `/admin/devices/${id}/scopes`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scopes }) });
+      console.log(JSON.stringify({ deviceId: device.deviceId, scopes: device.scopes }));
+      return;
+    }
+    if (command === 'mtg-sessions') {
+      const { sessions } = await fetchAdmin(auth, '/admin/mtg/sessions');
+      console.log(JSON.stringify({ sessions: sessions.map(({ sessionId, label, startedAt, chunks }) => ({ sessionId, label, startedAt, chunks })) }));
+      return;
+    }
     const { devices } = await fetchAdmin(auth, '/admin/devices');
     if (command === 'list') { console.log(JSON.stringify({ devices })); return; }
     if (devices.some((device) => device.label === '自宅ブラウザ')) throw new Error('「自宅ブラウザ」はすでに登録済みです。再登録や取消は自動実行しません。');

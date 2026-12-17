@@ -1,7 +1,10 @@
 # DSH Desktop同梱のランタイムをNodeモードで使う。DSHアプリは起動・再起動しない。
 param(
-  [Parameter(Mandatory, Position = 0)][ValidateSet('start', 'list', 'pair', 'probe')][string]$Action,
-  [Parameter(Position = 1)][string]$ExtensionId
+  [Parameter(Mandatory, Position = 0)][ValidateSet('start', 'list', 'pair', 'probe', 'scopes', 'mtg-sessions', 'mtg-latest', 'mtg-cleanup')][string]$Action,
+  # pair: 拡張ID / scopes: 端末ID / mtg-latest: 分数 / mtg-cleanup: 日数
+  [Parameter(Position = 1)][string]$ExtensionId,
+  # scopes: bridge,mtg など / mtg-cleanup: apply で実際に削除
+  [Parameter(Position = 2)][string]$Value
 )
 $ErrorActionPreference = 'Stop'
 $runtime = $env:DSH_NODE_EXECUTABLE
@@ -15,6 +18,7 @@ $start = [System.Diagnostics.ProcessStartInfo]::new($runtime)
 $start.ArgumentList.Add((Join-Path $PSScriptRoot 'desktop.mjs'))
 $start.ArgumentList.Add($Action)
 if ($ExtensionId) { $start.ArgumentList.Add($ExtensionId) }
+if ($Value) { $start.ArgumentList.Add($Value) }
 $start.Environment['DSH_INSTALL_DIR'] = $install
 $start.Environment['DSH_HOME'] = $dshHomePath
 $start.Environment['ELECTRON_RUN_AS_NODE'] = '1'

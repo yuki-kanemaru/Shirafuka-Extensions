@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { request } from 'node:http';
 import { startRelay, BROWSER_PORT, PRIVATE_PORT } from './relay.js';
+import { createTranscriber, loadConfig, mtgCleanup, mtgLatest } from './transcribe.js';
 
 const USAGE = `使用方法:
   node cli.js start [--state-home PATH | --memory] [--browser-port ${BROWSER_PORT}] [--private-port ${PRIVATE_PORT}]
@@ -10,7 +12,61 @@ const USAGE = `使用方法:
   node cli.js list [--private-port ${PRIVATE_PORT}]
   node cli.js scopes --device-id ID --scopes bridge|mtg|bridge,mtg [--private-port ${PRIVATE_PORT}]
   node cli.js mtg-sessions [--private-port ${PRIVATE_PORT}]
-  node cli.js revoke --device-id ID [--private-port ${PRIVATE_PORT}]`;
+  node cli.js revoke --device-id ID [--private-port ${PRIVATE_PORT}]
+  node cli.js mtg-latest [--minutes 10] [--session ID] [--state-home PATH]
+  node cli.js mtg-transcribe [--watch] [--state-home PATH]
+  node cli.js mtg-cleanup --days N [--apply] [--state-home PATH]`;
+
+const FILE_COMMANDS = new Set(['mtg-latest', 'mtg-transcribe', 'mtg-cleanup']);
+
+// 中継の管理トークンを使わず、保存フォルダーだけを読む（SSH 経由の Muse からも叩ける）。
+async function fileCommand(command, args) {
+  const options = { 'state-home': { type: 'string' } };
+  if (command === 'mtg-latest') Object.assign(options, { minutes: { type: 'string' }, session: { type: 'string' } });
+  else if (command === 'mtg-transcribe') options.watch = { type: 'boolean' };
+  else Object.assign(options, { days: { type: 'string' }, apply: { type: 'boolean' } });
+  let values;
+  try { ({ values } = parseArgs({ args, options })); }
+  catch { throw new Error(USAGE); }
+  if (values['state-home'] === '') throw new Error('--state-home に空でないパスを指定してください。');
+  const stateHome = values['state-home'] === undefined ? join(homedir(), '.shirafuka-browser-bridge') : resolve(values['state-home']);
+  const mtgHome = join(stateHome, 'mtg');
+  if (command === 'mtg-latest') {
+    if (values.minutes !== undefined && (!/^\d{1,3}$/.test(values.minutes) || Number(values.minutes) < 1 || Number(values.minutes) > 180)) throw new Error('--minutes には1〜180の整数を指定してください。');
+    if (values.session !== undefined && !/^[0-9a-f-]{36}$/.test(values.session)) throw new Error('--session にはセッションIDを指定してください。');
+    const result = mtgLatest({ mtgHome, minutes: values.minutes === undefined ? 10 : Number(values.minutes), sessionId: values.session });
+    console.log(JSON.stringify(result));
+    if (!result.ok) process.exitCode = 2;
+    return;
+  }
+  if (command === 'mtg-cleanup') {
+    if (values.days === undefined || !/^\d{1,4}$/.test(values.days)) throw new Error('--days には0以上の整数を指定してください。');
+    console.log(JSON.stringify(mtgCleanup({ mtgHome, days: Number(values.days), apply: values.apply === true })));
+    return;
+  }
+  const config = loadConfig(stateHome);
+  if (!config) throw new Error(`${join(stateHome, 'mtg-transcribe.json')} がありません。docs/mtg-listen.md の設定例を参照してください。`);
+  const transcriber = createTranscriber({ mtgHome, config });
+  if (!values.watch) {
+    const ok = await transcriber.drain();
+    await transcriber.close();
+    if (!ok) throw new Error('別の文字起こしワーカー（中継など）が処理中です。');
+    console.log(JSON.stringify(summary(transcriber.stats)));
+    return;
+  }
+  // 常駐：中継が文字起こししていない間の代替。数秒ごとに新しいチャンクを確認する。
+  const timer = setInterval(() => { transcriber.notify(); }, 3000);
+  const stop = () => { clearInterval(timer); void transcriber.close().then(() => console.log(JSON.stringify(summary(transcriber.stats)))); };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  transcriber.start();
+  console.log(JSON.stringify({ watching: true, holdsLock: transcriber.active }));
+}
+function summary(stats) {
+  const ms = [...stats.processingMs].sort((a, b) => a - b);
+  const pick = q => (ms.length ? ms[Math.min(ms.length - 1, Math.floor(q * ms.length))] : null);
+  return { ok: stats.ok, failed: stats.failed, gaveUp: stats.gaveUp, missing: stats.missing, processingMsMedian: pick(0.5), processingMsMax: ms.length ? ms[ms.length - 1] : null };
+}
 
 function scopesOption(value) {
   if (value === undefined) return undefined;
@@ -28,6 +84,7 @@ function portOption(value, fallback, allowZero) {
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (command === '--help' || command === 'help') return console.log(USAGE);
+  if (FILE_COMMANDS.has(command)) return fileCommand(command, args);
   const options = { 'private-port': { type: 'string' } };
   if (command === 'start') Object.assign(options, { 'state-home': { type: 'string' }, memory: { type: 'boolean' }, 'browser-port': { type: 'string' } });
   else if (command === 'pair') Object.assign(options, { label: { type: 'string' }, 'extension-id': { type: 'string' }, scopes: { type: 'string' } });
@@ -50,7 +107,7 @@ async function main() {
     const handleSignal = () => { void relay.close(); };
     process.once('SIGINT', handleSignal);
     process.once('SIGTERM', handleSignal);
-    console.log(JSON.stringify({ browserPort: relay.browserPort, privatePort: relay.privatePort }));
+    console.log(JSON.stringify({ browserPort: relay.browserPort, privatePort: relay.privatePort, transcribing: relay.transcribing }));
     return;
   }
   const token = process.env.SHIRAFUKA_BROWSER_BRIDGE_TOKEN;
