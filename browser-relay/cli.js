@@ -6,9 +6,18 @@ import { startRelay, BROWSER_PORT, PRIVATE_PORT } from './relay.js';
 
 const USAGE = `使用方法:
   node cli.js start [--state-home PATH | --memory] [--browser-port ${BROWSER_PORT}] [--private-port ${PRIVATE_PORT}]
-  node cli.js pair --label LABEL --extension-id ID [--private-port ${PRIVATE_PORT}]
+  node cli.js pair --label LABEL --extension-id ID [--scopes bridge,mtg] [--private-port ${PRIVATE_PORT}]
   node cli.js list [--private-port ${PRIVATE_PORT}]
+  node cli.js scopes --device-id ID --scopes bridge|mtg|bridge,mtg [--private-port ${PRIVATE_PORT}]
+  node cli.js mtg-sessions [--private-port ${PRIVATE_PORT}]
   node cli.js revoke --device-id ID [--private-port ${PRIVATE_PORT}]`;
+
+function scopesOption(value) {
+  if (value === undefined) return undefined;
+  const scopes = value.split(',').map(s => s.trim()).filter(Boolean);
+  if (!scopes.length || scopes.some(s => s !== 'bridge' && s !== 'mtg') || new Set(scopes).size !== scopes.length) throw new Error('--scopes には bridge / mtg をカンマ区切りで指定してください。');
+  return scopes;
+}
 
 function portOption(value, fallback, allowZero) {
   if (value === undefined) return fallback;
@@ -21,9 +30,10 @@ async function main() {
   if (command === '--help' || command === 'help') return console.log(USAGE);
   const options = { 'private-port': { type: 'string' } };
   if (command === 'start') Object.assign(options, { 'state-home': { type: 'string' }, memory: { type: 'boolean' }, 'browser-port': { type: 'string' } });
-  else if (command === 'pair') Object.assign(options, { label: { type: 'string' }, 'extension-id': { type: 'string' } });
+  else if (command === 'pair') Object.assign(options, { label: { type: 'string' }, 'extension-id': { type: 'string' }, scopes: { type: 'string' } });
   else if (command === 'revoke') options['device-id'] = { type: 'string' };
-  else if (command !== 'list') throw new Error(USAGE);
+  else if (command === 'scopes') Object.assign(options, { 'device-id': { type: 'string' }, scopes: { type: 'string' } });
+  else if (command !== 'list' && command !== 'mtg-sessions') throw new Error(USAGE);
   let values;
   try { ({ values } = parseArgs({ args, options })); }
   catch { throw new Error(USAGE); }
@@ -54,12 +64,23 @@ async function main() {
     path = '/admin/pair';
     headers['Content-Type'] = 'application/json';
     init.method = 'POST';
-    body = JSON.stringify({ label: values.label, extensionId: values['extension-id'] });
+    const scopes = scopesOption(values.scopes);
+    body = JSON.stringify({ label: values.label, extensionId: values['extension-id'], ...(scopes ? { scopes } : {}) });
     headers['Content-Length'] = String(Buffer.byteLength(body));
   } else if (command === 'revoke') {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(values['device-id'] ?? '')) throw new Error(USAGE);
     path += `/${values['device-id']}`;
     init.method = 'DELETE';
+  } else if (command === 'scopes') {
+    const scopes = scopesOption(values.scopes);
+    if (!scopes || !/^[A-Za-z0-9_-]{1,128}$/.test(values['device-id'] ?? '')) throw new Error(USAGE);
+    path += `/${values['device-id']}/scopes`;
+    headers['Content-Type'] = 'application/json';
+    init.method = 'PUT';
+    body = JSON.stringify({ scopes });
+    headers['Content-Length'] = String(Buffer.byteLength(body));
+  } else if (command === 'mtg-sessions') {
+    path = '/admin/mtg/sessions';
   }
   const data = await new Promise((resolve, reject) => {
     // 管理資格情報を環境設定のプロキシへ送らない。
@@ -87,7 +108,9 @@ async function main() {
   });
   if (command === 'pair') console.log(JSON.stringify({ code: data.code, expiresAt: data.expiresAt }));
   else if (command === 'revoke') console.log(JSON.stringify({ deviceId: data.deviceId }));
-  else console.log(JSON.stringify({ devices: data.devices.map(({ deviceId, label, extensionId }) => ({ deviceId, label, extensionId })) }));
+  else if (command === 'scopes') console.log(JSON.stringify({ deviceId: data.deviceId, scopes: data.scopes }));
+  else if (command === 'mtg-sessions') console.log(JSON.stringify({ sessions: data.sessions.map(({ sessionId, label, startedAt, chunks }) => ({ sessionId, label, startedAt, chunks })) }));
+  else console.log(JSON.stringify({ devices: data.devices.map(({ deviceId, label, extensionId, scopes }) => ({ deviceId, label, extensionId, scopes: scopes ?? ['bridge'] })) }));
 }
 
 main().catch(error => {

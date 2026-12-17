@@ -9,7 +9,9 @@ export const FEATURE_DEFAULTS = Object.freeze({
   ctrlEnterSend: true,
   pixivDirectJump: true,
   momongaAdHide: true,
-  momongaReader: true
+  momongaReader: true,
+  // MTGを聞かせる（試作）。録音を伴うため既定OFFで、明示的に true の場合だけ有効にする。
+  mtgListen: false
 });
 
 export function normalizeFeatures(value) {
@@ -20,7 +22,8 @@ export function normalizeFeatures(value) {
     ctrlEnterSend: source.ctrlEnterSend !== false,
     pixivDirectJump: source.pixivDirectJump !== false,
     momongaAdHide: source.momongaAdHide !== false,
-    momongaReader: source.momongaReader !== false
+    momongaReader: source.momongaReader !== false,
+    mtgListen: source.mtgListen === true
   };
 }
 

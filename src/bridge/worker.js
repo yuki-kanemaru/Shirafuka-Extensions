@@ -2,6 +2,8 @@ import { pageAction } from "./page-agent.js";
 import { createTabIndicator } from "./tab-indicator.js";
 import { executeTabCommand, TAB_CONTROL_ORIGINS, validTabCommand } from "./tab-control.js";
 import { BridgeError, DEFAULT_ENDPOINT, MAX_MESSAGE_BYTES, exchangePairing, getEndpoint, isBoundedString, isRecord, relayReachable } from "./connection.js";
+// MTG録音（試作）は独立した状態で動く。メッセージ型は "mtg:" で始まり、ここでの bridge: 処理とは重ならない。
+import "../mtg/mtg-worker.js";
 
 const POPUP_URL = chrome.runtime.getURL("src/popup/popup.html");
 const SETTINGS_URL = chrome.runtime.getURL("src/popup/bridge-settings.html");

@@ -10,7 +10,7 @@
     "128": "src/icons/icon-128.png"
   },
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest"],
+  "permissions": ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest", "tabCapture", "offscreen"],
   "optional_host_permissions": ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"],
   "declarative_net_request": {
     "rule_resources": [

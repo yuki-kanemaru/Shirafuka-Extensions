@@ -10,7 +10,8 @@
     ctrlEnterSend: true,
     pixivDirectJump: true,
     momongaAdHide: true,
-    momongaReader: true
+    momongaReader: true,
+    mtgListen: false
   });
 
   function normalizeFeatures(value) {
@@ -21,7 +22,8 @@
       ctrlEnterSend: source.ctrlEnterSend !== false,
       pixivDirectJump: source.pixivDirectJump !== false,
       momongaAdHide: source.momongaAdHide !== false,
-      momongaReader: source.momongaReader !== false
+      momongaReader: source.momongaReader !== false,
+      mtgListen: source.mtgListen === true
     };
   }
 

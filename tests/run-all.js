@@ -12,3 +12,4 @@ import "./ctrl-enter.test.js";
 import "./tab-control.test.js";
 import "./bridge-connection.test.js";
 import "./tab-indicator.test.js";
+import "./mtg-core.test.js";

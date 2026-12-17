@@ -6,7 +6,7 @@ const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.me
 
 test("通常のウェブサイト全体へのアクセスは任意権限として宣言する", () => {
   assert.equal(manifest.version, "1.7.0");
-  assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest"]);
+  assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest", "tabCapture", "offscreen"]);
   assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"]);
   assert.deepEqual(manifest.host_permissions, [
     "https://calendar.google.com/*",

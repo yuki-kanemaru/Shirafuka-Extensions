@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>マイクの許可 — Shirafuka Extensions</title>
+    <link rel="stylesheet" href="../popup/popup.css">
+  </head>
+  <body class="bridge-settings-page">
+    <main>
+      <h1>MTG録音：マイクの許可</h1>
+      <p class="note">「このタブのMTGを聞かせる」で自分の声（self）も録音するには、この拡張機能にマイクを許可してください。録音の裏側（offscreen document）ではChromeの許可ダイアログを表示できないため、このページで一度だけ許可します。許可しなくても、タブの音声（相手側 other）だけで録音できます。</p>
+      <p class="note">ここで取得したマイクはすぐに停止します。録音は、ポップアップの開始ボタンを押したときだけ行います。</p>
+      <div class="bridge-actions">
+        <button type="button" id="mic-request">マイクを許可する</button>
+      </div>
+      <p id="mic-status" class="note" role="status">確認中…</p>
+    </main>
+    <script type="module" src="mic-permission.js"></script>
+  </body>
+</html>

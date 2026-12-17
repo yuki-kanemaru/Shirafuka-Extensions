@@ -30,6 +30,19 @@
 
       <p id="status" role="status">読み込み中…</p>
 
+      <section class="panel" id="mtg-panel" hidden>
+        <h2>MTGを聞かせる（試作）</h2>
+        <p id="mtg-status" class="note" role="status">状態を確認中…</p>
+        <p id="mtg-target" class="bridge-data note"></p>
+        <div class="bridge-actions">
+          <button type="button" id="mtg-start" disabled>このタブのMTGを聞かせる</button>
+          <button type="button" id="mtg-stop" hidden>録音を停止</button>
+        </div>
+        <p id="mtg-mic" class="note"></p>
+        <p class="note">開始すると、このタブの音声（相手側）とマイク（自分）を約25秒ごとに中継（browser-relay）のローカルフォルダーへ保存します。参加者の同意など、録音してよいMTGか必ず確認してください。</p>
+        <p id="mtg-feedback" class="note" role="status"></p>
+      </section>
+
       <section class="panel">
         <h2>機能</h2>
         <label class="toggle-row" for="feature-calendar">
@@ -74,6 +87,13 @@
             <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           </span>
         </label>
+        <label class="toggle-row" for="feature-mtg-listen">
+          <span>MTGを聞かせる（試作）</span>
+          <span class="switch-control">
+            <input id="feature-mtg-listen" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          </span>
+        </label>
         <p class="note">ChatGPT / Claude / Gemini / Google Chat / Muse で、Enterは改行、Ctrl+Enter（Macは⌘+Enter）は送信になります。</p>
       </section>
 
@@ -100,5 +120,6 @@
     </main>
     <script type="module" src="popup.js"></script>
     <script type="module" src="bridge-ui.js"></script>
+    <script type="module" src="mtg-ui.js"></script>
   </body>
 </html>

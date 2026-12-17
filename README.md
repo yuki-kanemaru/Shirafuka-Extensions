@@ -60,6 +60,20 @@ Google Chatでは、入力欄の近くで通常の送信ボタンを1つだけ�
 
 > 送信ボタンを押す方式のため、サイトが入力内容をまだ受け取っていない瞬間（変換直後など）にCtrl+Enterを押すと、何も起きないことがあります。その場合はもう一度押してください。
 
+### MTGを聞かせる（試作・既定OFF）
+
+オンラインMTGを受けているタブの音声（相手側 = `other`）と自分のマイク（`self`）を別々に録音し、約25秒ごとの WAV チャンクとして自宅PCの browser-relay へ保存します。将来 Muse（千咲）が直近の議論を踏まえて答えるための土台で、現段階では保存までです（文字起こし・取得APIは未実装）。
+
+> ⚠️ **録音してよいMTGか必ず確認してください。** 参加者への告知・同意、社内規程、録音禁止の会議ではないかを確認してから開始してください。
+
+1. ポップアップの「機能」で「MTGを聞かせる（試作）」をオンにする
+2. browser-relay とペアリング済みであること。中継側で端末にMTG用途を許可する（`node cli.js scopes --device-id <ID> --scopes bridge,mtg`）
+3. 自分の声も録る場合は、ポップアップの「マイクを許可する（別タブ）」から一度だけ許可する（許可しなければ相手側だけ録音）
+4. MTGのタブを前面にして拡張アイコン → 「このタブのMTGを聞かせる」。状態欄に経過時間・送信数・対象タブ名が出ます
+5. 「録音を停止」、またはタブを閉じる・別ページへ移動すると終了します。自動開始・ブラウザー再起動後の自動再開はしません
+
+録音中もタブの音はそのまま聞こえます。中継上の保存先は `%USERPROFILE%\.shirafuka-browser-bridge\mtg\<開始時刻>_<sessionId>\` です。詳しくは [docs/mtg-listen.md](docs/mtg-listen.md)。Chrome 116 以降が前提で、Vivaldi では未検証です。
+
 ## 機能のオン・オフ
 
 ポップアップの「機能」欄で切り替えます。切り替えると開いているタブへすぐ反映され、ページの再読み込みは不要です。
@@ -83,6 +97,7 @@ src/
     ctrl-enter.js             Enter=改行 / Ctrl+Enter=送信の組み込み
     momonga-adblock.js        とあるサイトの広告除去
     momonga-reader.js         とあるサイトの横めくりビューア
+  mtg/                        MTG録音（試作）：SW側・offscreen・AudioWorklet・WAV分割・マイク許可ページ
   lib/
     features.js               機能フラグ（ポップアップ側）
     messages.js               メッセージ種別（`presets:` 名前空間）
@@ -104,6 +119,7 @@ npm --prefix browser-relay test   # 中継の認証、失効、MCP接続
 npm run test:bridge:page      # 実Chromiumで共有文書上の限定操作を確認
 npm run test:bridge:e2e       # 新しいChromiumの一時プロファイル2つで手動共有を確認
 npm run test:bridge:tabs      # 自動タブ選択・新規作成・権限オフを確認
+npm run test:mtg              # 実Chromiumで MTG録音の開始→チャンク保存→停止→タブクローズ終了を確認
 ```
 
 ブラウザテストは Playwright を使います。このリポジトリの依存には含めていないため、`PLAYWRIGHT_MODULE_PATH` で導入先を指定するか、既定の探索先（`%USERPROFILE%\Documents\Program\codex-web-debug-tools`）に Playwright がある状態で実行してください。Chromiumは `CHROMIUM_PATH` で明示できます。共有の通しテストは `Extensions.triggerAction` 対応の新しいChromiumと、一時証明書を作るOpenSSL（`OPENSSL_PATH` で指定可）が必要です。テスト用のHTTPS/WSS中継と一時ブラウザだけを使い、実際のTailscale設定や既存プロファイルは変更しません。
@@ -128,8 +144,12 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 - `activeTab`・`scripting`・`webNavigation` — DSHで共有するときだけ選んだ文書を操作し、ページ遷移を検知して共有を終了
 - `http://127.0.0.1/*` と `https://*.ts.net/*`（任意） — 設定時に許可した中継へ接続。
 - HTTP/HTTPSの全サイト（任意） — 「DSHから新規・既存タブを使う」をオンにする場合だけ要求します。オフでも手動共有が使えます。`debugger` 権限は使いません。
+- `tabCapture` — 「MTGを聞かせる（試作）」で、本人が開始ボタンを押したアクティブなタブの音声だけを取得します。
+- `offscreen` — 録音（`USER_MEDIA`）とタブ音声の再生戻し（`AUDIO_PLAYBACK`）を行う非表示の文書を、録音中だけ作ります。
+- マイク（ブラウザーのサイト許可） — 自分の声を録る場合だけ、拡張機能のページで本人が許可します。
 
 既存3機能は外部への送信や追加の認証を行いません。DSHブラウザ共有は、本人が共有したページの読み取り結果を中継してDSHへ渡します。結果はDSHの会話履歴や利用モデルに渡り得るので、機密情報が表示されたページは共有しないでください。
+MTG録音は、本人が開始したときだけ音声を自分の中継（既定はこのPCのループバック）へ送り、中継のローカルフォルダーに保存します。外部サービスへは送りません。
 
 ## 元にした拡張機能
 
@@ -141,4 +161,3 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 ## ライセンス
 
 MIT（[LICENSE](LICENSE)）
-

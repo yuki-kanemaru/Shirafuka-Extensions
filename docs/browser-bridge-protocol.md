@@ -24,3 +24,7 @@
 `Authorization: Bearer <資格情報>` を要求する。`/admin/` と `/mcp` では異なる資格情報を使い、相互利用は拒否する。Origin が付くリクエストは拒否（Chrome等からの利用不可）。資格情報は relay 起動時にローカルの利用者向け設定から取得する。`POST /admin/pair` JSON `{label,extensionId}`（返却 `{code,expiresAt}`）、`GET /admin/devices`（返却 `{devices:[{deviceId,label,extensionId}]}`）、`DELETE /admin/devices/<deviceId>`。`POST /mcp` は Streamable HTTP / stateless。MCP は共有操作だけで管理機能は持たない。URL・ログにキー・コード・ブラウザデータを書かない。端末ラベルは一意。
 
 MCPツール名：`list_shared_pages`（ラベルと共有IDのみ）、`read_page` (`share_id`)、`scroll_page` (`share_id`, `direction`)、`click_element` (`share_id`, `element_id`)、`fill_draft` (`share_id`, `element_id`, `text`)。共有IDの暗黙指定は不可。サーバー内部で検証済み引数だけを wire 形式へ変換する。
+
+## MTG音声の受け口（試作）
+
+MTG録音のチャンクは `/bridge` とは別の HTTP 入口（`/mtg/start` `/mtg/chunk` `/mtg/heartbeat` `/mtg/stop`）で受け取り、端末の用途スコープ `mtg` とセッション専用の `uploadToken` で認証する。上記の JSON プロトコル・64KiB 上限・15分失効は変わらない。詳細は [mtg-listen.md](mtg-listen.md)。端末DBの `scopes` が未指定の端末はページ共有（`bridge`）だけを持つ。

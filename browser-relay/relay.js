@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { createMtg, MTG_IDLE_TIMEOUT_MS, MTG_MAX_DURATION_MS } from './mtg.js';
 
 export const BROWSER_PORT = 52863;
 export const PRIVATE_PORT = 52864;
@@ -23,9 +24,16 @@ const label = z.string().min(1).max(80).refine(s => s === s.trim() && !/[\p{Cc}\
 const elementId = z.string().min(1).max(128);
 const direction = z.enum(['up', 'down']);
 const draft = z.string().min(1).max(1000);
-const storedDevice = z.strictObject({ deviceId: opaque, label, extensionId, tokenHash: z.string().regex(/^[a-f0-9]{64}$/) });
+// 端末の用途スコープ。未指定の端末（既存の端末DB）はページ共有 "bridge" のみを持つ。
+const scopeList = z.array(z.enum(['bridge', 'mtg'])).min(1).max(2).refine(list => new Set(list).size === list.length);
+const scopesOf = device => device.scopes ?? ['bridge'];
+const storedDevice = z.strictObject({ deviceId: opaque, label, extensionId, tokenHash: z.string().regex(/^[a-f0-9]{64}$/), scopes: scopeList.optional() });
 const pairRequest = z.strictObject({ code: z.string().regex(/^[A-Za-z0-9_-]{22}$/) });
-const newPairRequest = z.strictObject({ label, extensionId });
+const newPairRequest = z.strictObject({ label, extensionId, scopes: scopeList.optional() });
+const scopeRequest = z.strictObject({ scopes: scopeList });
+// 既定（bridge のみ）は保存しないため、既存の端末DB・一覧の形式は変わらない。
+const withScopes = (record, scopes) => (scopes && !(scopes.length === 1 && scopes[0] === 'bridge') ? { ...record, scopes: [...scopes].sort() } : record);
+const publicDevice = ({ deviceId, label, extensionId, scopes }) => (scopes ? { deviceId, label, extensionId, scopes } : { deviceId, label, extensionId });
 const resultBase = { type: z.literal('result'), id: opaque, shareId };
 const tabResultBase = { type: z.literal('tab_result'), id: opaque };
 const frameSchema = z.union([
@@ -220,6 +228,8 @@ export async function startRelay({
   mcpToken = process.env.SHIRAFUKA_BROWSER_MCP_TOKEN,
   host = process.env.SHIRAFUKA_BROWSER_BRIDGE_HOST,
   stateHome = join(homedir(), '.shirafuka-browser-bridge'), memory = false,
+  mtgHome = memory ? null : join(stateHome, 'mtg'),
+  mtgMaxDurationMs = MTG_MAX_DURATION_MS, mtgIdleTimeoutMs = MTG_IDLE_TIMEOUT_MS,
   browserPort = BROWSER_PORT, privatePort = PRIVATE_PORT,
   shareTtlMs = 15 * 60_000, pairTtlMs = 5 * 60_000,
 } = {}) {
@@ -228,10 +238,15 @@ export async function startRelay({
   if (!validToken(mcpToken) || token === mcpToken) throw new Error('SHIRAFUKA_BROWSER_MCP_TOKEN に管理用とは別の十分な長さのMCP資格情報を設定してください。');
   if (!portIsValid(browserPort) || !portIsValid(privatePort) || (browserPort !== 0 && browserPort === privatePort)) throw new Error('ポート設定が無効です。');
   if (!Number.isInteger(shareTtlMs) || shareTtlMs < 1 || shareTtlMs > 900_000 || !Number.isInteger(pairTtlMs) || pairTtlMs < 1 || pairTtlMs > 300_000) throw new Error('期限設定が無効です。');
+  if (!Number.isInteger(mtgMaxDurationMs) || mtgMaxDurationMs < 1 || mtgMaxDurationMs > MTG_MAX_DURATION_MS || !Number.isInteger(mtgIdleTimeoutMs) || mtgIdleTimeoutMs < 1 || mtgIdleTimeoutMs > 30 * 60_000) throw new Error('MTGの期限設定が無効です。');
   const managementHash = digest(token);
   const mcpHash = digest(mcpToken);
   const remoteHosts = new Set(allowedAuthorities(host));
   const db = deviceStore(memory, stateHome);
+  const mtg = createMtg({
+    mtgHome, devices: () => db.records, maxDurationMs: mtgMaxDurationMs, idleTimeoutMs: mtgIdleTimeoutMs,
+    helpers: { json, bodyJson, checked, singleHeader, RequestError },
+  });
   const codes = new Map();
   const pairAttempts = [];
   const sessions = new Map();
@@ -357,6 +372,7 @@ export async function startRelay({
         if (msg.type !== 'auth') return endSession(session, 4401, 'auth_required');
         const device = db.records.find(d => d.deviceId === msg.deviceId && d.extensionId === ext);
         if (!device || !timingSafeEqual(digest(msg.token), Buffer.from(device.tokenHash, 'hex'))) return endSession(session, 4403, 'auth_failed');
+        if (!scopesOf(device).includes('bridge')) return endSession(session, 4403, 'scope_denied');
         clearTimeout(session.authTimer);
         const previous = sessions.get(device.deviceId);
         if (previous) endSession(previous, 4409, 'connection_replaced');
@@ -428,6 +444,19 @@ export async function startRelay({
   const browser = createServer(options, handler(async (req, res) => {
     const ext = extensionOrigin(req);
     if (!ext) return json(res, 403, { error: 'forbidden' });
+    if (/^\/mtg\/(?:start|chunk|heartbeat|stop)$/.test(req.url)) {
+      // MTG音声の受け口。/bridge のJSONプロトコルとは別入口・別資格情報で扱う。
+      const cors = { 'Access-Control-Allow-Origin': `chrome-extension://${ext}`, Vary: 'Origin' };
+      const allowed = new Set(['authorization', 'content-type', 'x-mtg-session', 'x-mtg-speaker', 'x-mtg-seq', 'x-mtg-started-at']);
+      if (req.method === 'OPTIONS') {
+        const requested = (singleHeader(req, 'access-control-request-headers') ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+        if (singleHeader(req, 'access-control-request-method') !== 'POST' || requested.some(h => !allowed.has(h))) return json(res, 403, { error: 'forbidden' });
+        res.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': [...allowed].join(', '), 'Access-Control-Max-Age': '600' });
+        return res.end();
+      }
+      for (const [name, value] of Object.entries(cors)) res.setHeader(name, value);
+      return mtg.handle(req, res, ext);
+    }
     if (req.url !== '/pair') return json(res, 404, { error: 'not_found' });
     const cors = { 'Access-Control-Allow-Origin': `chrome-extension://${ext}`, Vary: 'Origin' };
     if (req.method === 'OPTIONS' && singleHeader(req, 'access-control-request-method') === 'POST' && /^content-type$/i.test(singleHeader(req, 'access-control-request-headers') ?? '')) {
@@ -450,7 +479,7 @@ export async function startRelay({
     if (db.records.some(d => d.label === record.label) || db.records.length >= MAX_DEVICES) return json(res, 409, { error: 'device_conflict' });
     const token = secret(32);
     const deviceId = randomUUID();
-    db.save([...db.records, { deviceId, label: record.label, extensionId: ext, tokenHash: digest(token).toString('hex') }]);
+    db.save([...db.records, withScopes({ deviceId, label: record.label, extensionId: ext, tokenHash: digest(token).toString('hex') }, record.scopes)]);
     codes.delete(key);
     return json(res, 200, { deviceId, token, label: record.label });
   }));
@@ -475,7 +504,24 @@ export async function startRelay({
       return json(res, 200, { code, expiresAt });
     }
     if (req.url === '/admin/devices' && req.method === 'GET') {
-      return json(res, 200, { devices: db.records.map(({ deviceId, label, extensionId }) => ({ deviceId, label, extensionId })) });
+      return json(res, 200, { devices: db.records.map(publicDevice) });
+    }
+    if (req.url === '/admin/mtg/sessions' && req.method === 'GET') {
+      return json(res, 200, { sessions: mtg.activeSessions() });
+    }
+    const scoping = /^\/admin\/devices\/([A-Za-z0-9_-]{1,128})\/scopes$/.exec(req.url);
+    if (scoping && req.method === 'PUT') {
+      const { scopes } = checked(scopeRequest, await bodyJson(req));
+      const current = db.records.find(d => d.deviceId === scoping[1]);
+      if (!current) return json(res, 404, { error: 'not_found' });
+      const { scopes: _old, ...base } = current;
+      const updated = withScopes(base, scopes);
+      db.save(db.records.map(d => (d === current ? updated : d)));
+      // 外した用途の進行中セッションは直ちに終える。
+      if (!scopesOf(updated).includes('mtg')) mtg.endDevice(current.deviceId, 'scope_revoked');
+      const session = sessions.get(current.deviceId);
+      if (session && !scopesOf(updated).includes('bridge')) endSession(session, 4403, 'scope_revoked');
+      return json(res, 200, publicDevice({ ...updated, scopes: scopesOf(updated) }));
     }
     const deletion = /^\/admin\/devices\/([A-Za-z0-9_-]{1,128})$/.exec(req.url);
     if (deletion && req.method === 'DELETE') {
@@ -483,6 +529,7 @@ export async function startRelay({
       const next = db.records.filter(d => d.deviceId !== deviceId);
       if (next.length === db.records.length) return json(res, 404, { error: 'not_found' });
       db.save(next);
+      mtg.endDevice(deviceId, 'device_revoked');
       const session = sessions.get(deviceId);
       if (session) endSession(session, 4403, 'device_revoked');
       return json(res, 200, { deviceId });
@@ -519,6 +566,7 @@ export async function startRelay({
     if (closePromise) return closePromise;
     closing = true;
     clearInterval(timer);
+    mtg.close();
     for (const session of sessions.values()) endSession(session, 1001, 'relay_shutdown');
     for (const ws of allSockets) ws.terminate();
     wsServer.close();

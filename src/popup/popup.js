@@ -16,6 +16,7 @@ const featureCtrlEnter = $("#feature-ctrl-enter");
 const featurePixivJump = $("#feature-pixiv-jump");
 const featureMomongaAd = $("#feature-momonga-ad");
 const featureMomongaReader = $("#feature-momonga-reader");
+const featureMtgListen = $("#feature-mtg-listen");
 
 let features = null;
 let activeTab = null;
@@ -123,6 +124,7 @@ function renderFeatures() {
   featurePixivJump.checked = features.pixivDirectJump;
   featureMomongaAd.checked = features.momongaAdHide;
   featureMomongaReader.checked = features.momongaReader;
+  featureMtgListen.checked = features.mtgListen;
 }
 
 function renderHint() {
@@ -223,12 +225,13 @@ featureCtrlEnter.addEventListener("change", () => { void updateFeature("ctrlEnte
 featurePixivJump.addEventListener("change", () => { void updateFeature("pixivDirectJump", featurePixivJump.checked); });
 featureMomongaAd.addEventListener("change", () => { void updateFeature("momongaAdHide", featureMomongaAd.checked); });
 featureMomongaReader.addEventListener("change", () => { void updateFeature("momongaReader", featureMomongaReader.checked); });
+featureMtgListen.addEventListener("change", () => { void updateFeature("mtgListen", featureMtgListen.checked); });
 
 async function init() {
   try {
     features = await loadFeatures();
   } catch {
-    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true };
+    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, mtgListen: false };
   }
   await render();
 }

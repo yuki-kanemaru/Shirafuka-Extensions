@@ -43,6 +43,9 @@ test("正規化の結果が両実装で一致する", async () => {
     { pixivDirectJump: false },
     { momongaAdHide: false },
     { momongaReader: false },
+    { mtgListen: true },
+    { mtgListen: "yes" },
+    { mtgListen: false },
     { unexpected: true }
   ];
   for (const sample of samples) {
@@ -50,21 +53,27 @@ test("正規化の結果が両実装で一致する", async () => {
   }
 });
 
-test("未設定なら全機能を有効として扱う", async () => {
+test("未設定ならMTG録音以外の全機能を有効として扱う", async () => {
   const shared = await loadShared();
-  assert.deepEqual(plain(await shared.getFeatures()), { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true });
+  assert.deepEqual(plain(await shared.getFeatures()), { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, mtgListen: false });
+});
+
+test("MTG録音は明示的に true のときだけ有効", () => {
+  assert.equal(normalizeFeatures({ mtgListen: true }).mtgListen, true);
+  assert.equal(normalizeFeatures({ mtgListen: "true" }).mtgListen, false);
+  assert.equal(normalizeFeatures({}).mtgListen, false);
 });
 
 test("保存済みの設定を読み出す", async () => {
   const shared = await loadShared({
     get: async () => ({ [FEATURE_KEY]: { calendarPresets: false } })
   });
-  assert.deepEqual(plain(await shared.getFeatures()), { calendarPresets: false, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true });
+  assert.deepEqual(plain(await shared.getFeatures()), { calendarPresets: false, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, mtgListen: false });
 });
 
 test("Storageが使えない場合は既定値へ戻す", async () => {
   const shared = await loadShared({
     get: async () => { throw new Error("storage unavailable"); }
   });
-  assert.deepEqual(plain(await shared.getFeatures()), { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true });
+  assert.deepEqual(plain(await shared.getFeatures()), { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, mtgListen: false });
 });
