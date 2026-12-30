@@ -45,7 +45,9 @@
 
   function mediaIds(variables) {
     const entities = variables?.media?.media_entities;
-    return Array.isArray(entities) ? entities.map((entity) => String(entity?.media_id ?? "")) : [];
+    if (Array.isArray(entities)) return entities.map((entity) => String(entity?.media_id ?? ""));
+    // 形式を読み取れない添付は、持ち主を確認できないものとして呼び出し側で止める。
+    return variables?.media ? [""] : [];
   }
 
   function unsupportedReason(operation, variables) {
@@ -103,12 +105,15 @@
     const container = data.create_tweet ?? data.notetweet_create ?? {};
     const outer = container.tweet_results?.result;
     const tweet = outer?.tweet ?? outer;
-    if (tweet?.rest_id) {
-      const user = tweet.core?.user_results?.result;
+    // 新しいUIの応答では、IDがresultの外側にある。
+    const tweetId = tweet?.rest_id ?? container.tweet_results?.rest_id;
+    if (tweetId) {
+      const author = tweet?.core?.user_results;
+      const authorId = author?.result?.rest_id ?? author?.rest_id;
       return {
         status: "success",
-        tweetId: String(tweet.rest_id),
-        authorId: user?.rest_id ? String(user.rest_id) : null
+        tweetId: String(tweetId),
+        authorId: authorId ? String(authorId) : null
       };
     }
     const message = json?.errors?.[0]?.message;
@@ -128,6 +133,19 @@
     return source.following === false ? "none" : null;
   }
 
+  // source_idを指定せずに取得した関係から、Xが誰として扱ったかを読む。
+  function actingUserId(json) {
+    const id = json?.relationship?.source?.id_str;
+    return id ? String(id) : null;
+  }
+
+  // 新しいUIのプロフィールには相手のIDがないため、ユーザー名から得る。
+  function targetUserId(json, screenName) {
+    const target = json?.relationship?.target;
+    if (String(target?.screen_name ?? "").toLowerCase() !== String(screenName).toLowerCase()) return null;
+    return /^\d+$/.test(target.id_str ?? "") ? target.id_str : null;
+  }
+
   globalThis.ShirafukaXAccountNet = Object.freeze({
     MULTI_USER_HEADER,
     parseAccounts,
@@ -136,6 +154,8 @@
     inspectPost,
     parseViewerPath,
     viewerUserId,
+    actingUserId,
+    targetUserId,
     parsePostResult,
     parseRelationship
   });

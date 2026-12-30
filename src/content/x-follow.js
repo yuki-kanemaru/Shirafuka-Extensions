@@ -3,7 +3,7 @@
 (() => {
   "use strict";
 
-  const { emit, on, el, avatar, theme, showNotice } = globalThis.ShirafukaXAccountUi;
+  const { emit, on, el, isHydrated, avatar, theme, showNotice } = globalThis.ShirafukaXAccountUi;
   const STATE_TEXT = Object.freeze({
     none: "フォロー",
     following: "フォロー中",
@@ -17,7 +17,7 @@
   let observer = null;
   let scanTimer = null;
   let ui = null; // { bar, button, menu }
-  let target = null; // 表示中のプロフィール { userId, screenName }
+  let target = null; // 表示中のプロフィール { userId, screenName }。新しいUIではuserIdがnullで、一覧の取得時に調べる。
   let requestId = 0; // 古い応答を新しい一覧へ混ぜないための番号
   let busy = null; // 送信中の操作。終わるまで次の操作を受け付けない。
 
@@ -33,7 +33,20 @@
         if (userId && screenName?.toLowerCase() === name) return { row, userId, screenName };
       }
     }
-    return null;
+    return findNewProfile(name);
+  }
+
+  // 新しいUIのボタンにはIDがなく、読み上げ用の名前に相手の@IDだけが入る。
+  function findNewProfile(name) {
+    const found = [...document.querySelectorAll('main button[data-slot="xds-button"][aria-label*="@"]')].flatMap((button) => {
+      const screenName = /@(\w{1,15})/.exec(button.getAttribute("aria-label"))?.[1];
+      if (screenName?.toLowerCase() !== name || !button.textContent.trim()) return [];
+      if (button.closest('article, aside, [role="link"], [role="dialog"]')) return [];
+      let row = button.parentElement;
+      while (row && row.tagName !== "MAIN" && !/flex$/.test(getComputedStyle(row).display)) row = row.parentElement;
+      return row && row.tagName !== "MAIN" ? [{ row, userId: null, screenName, wide: true }] : [];
+    });
+    return found.find(({ row }) => row.contains(ui?.bar ?? null)) ?? found[0] ?? null;
   }
 
   function createUi() {
@@ -75,15 +88,22 @@
       return;
     }
     // ページを移ると同じ場所が別の人のプロフィールに使い回されるため、相手が変わったら一覧を閉じる。
-    if (target?.userId !== found.userId) closeMenu();
+    if (!isSameTarget(found)) closeMenu();
     target = { userId: found.userId, screenName: found.screenName };
+    if (found.wide && !isHydrated()) {
+      scheduleScan(300);
+      return;
+    }
     ui ??= createUi();
     ui.bar.dataset.theme = theme();
+    ui.bar.classList.toggle("sx-wide", found.wide === true);
     if (ui.bar.parentElement !== found.row) found.row.append(ui.bar);
   }
 
-  function scheduleScan() {
-    if (scanTimer === null) scanTimer = setTimeout(scan, 80);
+  const isSameTarget = ({ screenName }) => target?.screenName.toLowerCase() === screenName.toLowerCase();
+
+  function scheduleScan(delay = 80) {
+    if (scanTimer === null) scanTimer = setTimeout(scan, delay);
   }
 
   function place() {
@@ -107,11 +127,11 @@
     }
     requestId += 1;
     show(el("p", "sx-message", "読み込み中…"));
-    emit("follow-load", { requestId, targetId: target.userId });
+    emit("follow-load", { requestId, targetId: target.userId, screenName: target.screenName });
   }
 
-  function renderAccounts(accounts) {
-    const profile = target;
+  function renderAccounts(accounts, targetId) {
+    const profile = { userId: targetId, screenName: target.screenName };
     const heading = el("p", "sx-heading", "別のアカウントでフォロー");
     if (accounts.length === 0) {
       show(el("p", "sx-message", "使える別のアカウントがありません。Xのアカウントメニューから追加してください。"));
@@ -148,7 +168,7 @@
 
   function run(action, account, profile) {
     // 一覧を開いた後に別のプロフィールへ移っていたら、送らない。
-    if (busy || target?.userId !== profile.userId) return;
+    if (busy || !isSameTarget(profile)) return;
     requestId += 1;
     busy = { requestId, action, account, profile };
     show(el("p", "sx-message", "処理中です…"));
@@ -164,7 +184,7 @@
   on("follow-accounts", (detail) => {
     if (!running || !ui || detail.requestId !== requestId || !ui.menu.matches(":popover-open")) return;
     if (detail.accounts) {
-      renderAccounts(detail.accounts);
+      renderAccounts(detail.accounts, detail.targetId);
       return;
     }
     const message = el("p", "sx-message", `${detail.error} `);
@@ -200,12 +220,12 @@
     if (running) return;
     running = true;
     emit("follow-enable", { enabled: true });
-    observer = new MutationObserver(scheduleScan);
+    observer = new MutationObserver(() => scheduleScan());
     observer.observe(document, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["data-testid"]
+      attributeFilter: ["data-testid", "aria-label"]
     });
     window.addEventListener("scroll", closeMenu, { passive: true });
     scheduleScan();

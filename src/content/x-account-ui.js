@@ -28,6 +28,14 @@
     return node;
   }
 
+  // 新しいUIで、画面へ部品を足してよい状態か。応答は同期で届く。
+  let hydrated = false;
+  on("hydration", ({ ready }) => { hydrated = ready === true; });
+  function isHydrated() {
+    if (!hydrated) emit("hydration-check");
+    return hydrated;
+  }
+
   function avatar(account) {
     if (!account?.avatarUrl) return el("span", "sx-blank");
     const image = el("img");
@@ -86,5 +94,5 @@
     if (!error) noticeTimer = setTimeout(() => current.remove(), 8000);
   }
 
-  globalThis.ShirafukaXAccountUi = Object.freeze({ emit, on, el, avatar, theme, showNotice, clearNotice });
+  globalThis.ShirafukaXAccountUi = Object.freeze({ emit, on, el, isHydrated, avatar, theme, showNotice, clearNotice });
 })();

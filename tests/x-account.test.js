@@ -147,3 +147,26 @@ test("フォロー関係は、指定した2人の応答だけを使う", () => {
   assert.equal(read(reply({ following: undefined })), null);
   assert.equal(read({ errors: [] }), null);
 });
+
+test("新しいUIの応答から、投稿IDと投稿者を読む", () => {
+  const result = { rest_id: "9", result: { __typename: "Tweet", core: { user_results: { rest_id: "2" } } } };
+  assert.deepEqual({ ...Net.parsePostResult({ data: { create_tweet: { tweet_results: result } } }) }, { status: "success", tweetId: "9", authorId: "2" });
+  assert.deepEqual({ ...Net.parsePostResult({ data: { create_tweet: { tweet_results: {} } } }) }, { status: "unknown" });
+});
+
+test("Xが誰として扱ったかを関係の応答から読む", () => {
+  assert.equal(Net.actingUserId({ relationship: { source: { id_str: "2" } } }), "2");
+  assert.equal(Net.actingUserId({ errors: [] }), null);
+});
+
+test("形式を読み取れない添付は、持ち主を確認できないものとして扱う", () => {
+  const post = Net.inspectPost("https://api.x.com/graphql/q/CreateTweet", JSON.stringify({ variables: { tweet_text: "a", media: { items: [1] } } }));
+  assert.deepEqual([...post.media], [""]);
+});
+
+test("新しいUIでは、ユーザー名が一致する相手のIDだけを使う", () => {
+  const json = { relationship: { target: { id_str: "90", screen_name: "Target_A" } } };
+  assert.equal(Net.targetUserId(json, "target_a"), "90");
+  assert.equal(Net.targetUserId(json, "other"), null);
+  assert.equal(Net.targetUserId({}, "target_a"), null);
+});

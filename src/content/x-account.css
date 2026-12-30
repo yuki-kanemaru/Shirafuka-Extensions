@@ -57,6 +57,12 @@
   border-radius: 50%;
 }
 
+/* 新しいUIでは、並びの先頭にあるアイコンの直前へ置き、その場で重ねる。 */
+.shirafuka-x-account.sx-bar.sx-over {
+  inset: auto;
+  align-self: flex-start;
+}
+
 .shirafuka-x-account .sx-open:hover {
   background: rgba(0, 0, 0, 0.15);
 }
@@ -220,6 +226,16 @@
   padding: 0;
   border: 1px solid var(--sx-line);
   border-radius: 50%;
+}
+
+/* 新しいUIのフォローボタンは高さ40pxで、間隔は並びの側が持つ。 */
+.shirafuka-x-account.sx-follow.sx-wide {
+  margin: 0;
+}
+
+.shirafuka-x-account.sx-wide .sx-follow-open {
+  width: 40px;
+  height: 40px;
 }
 
 .shirafuka-x-account .sx-follow-open:hover {

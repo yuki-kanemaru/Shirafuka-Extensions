@@ -111,8 +111,16 @@
       const response = await nativeFetch.call(window, script.src, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
       viewerPath = Net.parseViewerPath(await response.text());
     }
-    if (!viewerPath) throw new Error("投稿先を確認する方法が変わったため、投稿できません。");
     return viewerPath;
+  }
+
+  // 指定したアカウントとしてXが扱うかを、読み取りだけの問い合わせで調べる。
+  async function readActingUserId(userId) {
+    const path = await getViewerPath();
+    if (path) return Net.viewerUserId(await apiGet(path, userId));
+    // 新しいUIのコードにはViewerがない。source_idを省くと、扱われたアカウント自身が返る。
+    const query = new URLSearchParams({ target_id: viewingUserId() });
+    return Net.actingUserId(await apiGet(`/1.1/friendships/show.json?${query}`, userId));
   }
 
   // ヘッダーが無視されて元のアカウントで投稿される事態を防ぐ、送信直前の確認。
@@ -123,10 +131,11 @@
     if (!accounts?.some((account) => account.userId === userId)) {
       throw new Error(`@${screenName} のログインを確認できませんでした。Xのアカウントメニューを確認してください。`);
     }
-    if (!/(?:^|;\s*)twid=/.test(document.cookie) || document.cookie.includes(`twid=u%3D${userId}`)) {
+    const viewing = viewingUserId();
+    if (!viewing || viewing === userId) {
       throw new Error("閲覧中のアカウントが変わっています。ページを再読み込みしてください。");
     }
-    if (Net.viewerUserId(await apiGet(await getViewerPath(), userId)) !== userId) {
+    if (await readActingUserId(userId) !== userId) {
       throw new Error(`@${screenName} として投稿できることを確認できませんでした。`);
     }
   }
@@ -139,9 +148,17 @@
     return Net.parseRelationship(json, userId, targetId);
   }
 
-  async function loadFollowAccounts({ requestId, targetId }) {
-    if (!followEnabled || !/^\d+$/.test(targetId)) return;
+  async function findTargetId(screenName) {
+    if (!/^\w{1,15}$/.test(screenName ?? "")) return null;
+    const query = new URLSearchParams({ target_screen_name: screenName });
+    return Net.targetUserId(await apiGet(`/1.1/friendships/show.json?${query}`), screenName);
+  }
+
+  async function loadFollowAccounts({ requestId, targetId: knownId, screenName }) {
+    if (!followEnabled) return;
     try {
+      const targetId = knownId ?? await findTargetId(screenName);
+      if (!/^\d+$/.test(targetId ?? "")) throw new Error("相手のアカウントを確認できませんでした。");
       const accounts = Net.parseAccounts(await apiGet("/1.1/account/multi/list.json"));
       const current = viewingUserId();
       if (!accounts || !current) throw new Error("アカウント一覧を確認できませんでした。");
@@ -149,6 +166,7 @@
       const others = accounts.filter(({ userId }) => userId !== current && userId !== targetId);
       emit("follow-accounts", {
         requestId,
+        targetId,
         accounts: await Promise.all(others.map(async (account) => ({
           ...account,
           state: await readRelationship(account.userId, targetId).catch(() => null) ?? "error"
@@ -223,7 +241,7 @@
     for (const type of ["readystatechange", "error", "loadend"]) xhr.dispatchEvent(new ProgressEvent(type));
   }
 
-  function block(xhr, reason, post, decision) {
+  function reportBlocked(reason, post, decision) {
     emit("result", {
       status: "blocked",
       reason,
@@ -231,31 +249,57 @@
       intentId: decision?.intentId ?? null,
       screenName: decision?.screenName ?? null
     });
+  }
+
+  function block(xhr, reason, post, decision) {
+    reportBlocked(reason, post, decision);
     // Xが送信直後の状態を整えてから失敗を受け取れるよう、同期では知らせない。
     setTimeout(() => failRequest(xhr), 0);
   }
 
+  function toResult(json, status) {
+    const result = Net.parsePostResult(json);
+    if (result.status === "unknown" && status >= 400 && status < 500) result.status = "failed";
+    return result;
+  }
+
   function readResult(xhr) {
-    if (xhr.status === 0) return { status: "unknown" };
     let json = null;
     try {
       json = xhr.responseType === "json" ? xhr.response : JSON.parse(xhr.responseText);
     } catch {
       // 読み取れない応答は結果不明として扱う。
     }
-    const result = Net.parsePostResult(json);
-    if (result.status === "unknown" && xhr.status >= 400 && xhr.status < 500) result.status = "failed";
-    return result;
+    return toResult(json, xhr.status);
+  }
+
+  // 通信せずに分かる、選択先では投稿できない理由。
+  function refusalReason(post, headers, userId) {
+    if (post.unsupported) return post.unsupported;
+    if (headers.has("x-act-as-user-id")) return "権限を委任されたアカウントの使用中は選べません。";
+    if (post.media.some((id) => mediaOwners.get(id) !== userId)) {
+      return "画像・動画は、投稿先を選んだ後に付け直してください。";
+    }
+    return null;
+  }
+
+  // アップロードは閲覧中のアカウントで行い、投稿先にも使用を許可する。
+  function uploadUrlFor(url, userId) {
+    const target = new URL(url, location.href);
+    target.searchParams.set("additional_owners", userId);
+    return target.href;
+  }
+
+  function rememberMedia(json, userId) {
+    // 対応付けられなかった画像は、投稿時に止める。
+    if (json?.media_id_string) mediaOwners.set(String(json.media_id_string), userId);
   }
 
   async function sendAs(xhr, body, post, decision, request) {
     const { userId, screenName, intentId } = decision;
     const stop = (reason) => block(xhr, reason, post, decision);
-    if (post.unsupported) return stop(post.unsupported);
-    if (request.headers.has("x-act-as-user-id")) return stop("権限を委任されたアカウントの使用中は選べません。");
-    if (post.media.some((id) => mediaOwners.get(id) !== userId)) {
-      return stop("画像・動画は、投稿先を選んだ後に付け直してください。");
-    }
+    const refusal = refusalReason(post, request.headers, userId);
+    if (refusal) return stop(refusal);
 
     // 確認を待つ間はまだ送信前なので、abort()の標準動作では中断を検知できない。
     let aborted = false;
@@ -282,33 +326,32 @@
     if (enabled && request.method === "POST" && Net.isMediaInit(request.url)) {
       const userId = ask("upload-target")?.userId;
       if (userId) {
-        // アップロードは閲覧中のアカウントで行い、投稿先にも使用を許可する。
-        const target = new URL(request.url, location.href);
-        target.searchParams.set("additional_owners", userId);
         this.addEventListener("load", () => {
           try {
-            const id = JSON.parse(this.responseText).media_id_string;
-            if (id) mediaOwners.set(String(id), userId);
+            rememberMedia(JSON.parse(this.responseText), userId);
           } catch {
-            // 対応付けられなかった画像は、投稿時に止める。
+            // 読み取れない応答は対応付けない。
           }
         }, { once: true });
-        return nativeOpen.call(this, method, target.href, ...rest);
+        return nativeOpen.call(this, method, uploadUrlFor(request.url, userId), ...rest);
       }
     }
     return nativeOpen.call(this, method, url, ...rest);
   };
 
+  function learnAuthorization(headers) {
+    const bearer = headers.get("authorization");
+    if (authorization || !needsAuthorization() || !bearer?.startsWith("Bearer ") || !headers.has("x-csrf-token")) return;
+    authorization = bearer;
+    authWaiters.forEach((resolve) => resolve());
+    authWaiters = [];
+  }
+
   XMLHttpRequest.prototype.setRequestHeader = function setRequestHeader(name, value) {
     const headers = requests.get(this)?.headers;
     if (headers && needsAuthorization()) {
       headers.set(String(name).toLowerCase(), String(value));
-      const bearer = headers.get("authorization");
-      if (!authorization && bearer?.startsWith("Bearer ") && headers.has("x-csrf-token")) {
-        authorization = bearer;
-        authWaiters.forEach((resolve) => resolve());
-        authWaiters = [];
-      }
+      learnAuthorization(headers);
     }
     return nativeSetHeader.apply(this, arguments);
   };
@@ -327,26 +370,81 @@
     return nativeSend.apply(this, arguments);
   };
 
-  // 現在のXは投稿にXHRを使う。fetchへ変わった場合は、選択中の投稿だけを止める。
+  // 以前からのUIは投稿にXHR、新しいUIはfetchを使う。
+  async function fetchAs(input, init, post, decision) {
+    const { userId, screenName, intentId } = decision;
+    const stop = (reason) => {
+      reportBlocked(reason, post, decision);
+      throw new TypeError("Failed to fetch");
+    };
+    const headers = new Headers(init.headers);
+    const refusal = refusalReason(post, headers, userId);
+    if (refusal) return stop(refusal);
+    let problem = null;
+    try {
+      await verifyAccount(userId, screenName);
+    } catch (error) {
+      problem = error?.message || "投稿先を確認できませんでした。";
+    }
+    if (problem) return stop(problem);
+    if (init.signal?.aborted || !enabled) return stop("投稿が中断されました。");
+
+    const report = (result) => emit("result", { ...result, intentId, userId, screenName, text: post.text });
+    headers.set(Net.MULTI_USER_HEADER, userId);
+    let response;
+    try {
+      response = await nativeFetch.call(window, input, { ...init, headers });
+    } catch (error) {
+      report({ status: "unknown" });
+      throw error;
+    }
+    void response.clone().json().catch(() => null).then((json) => report(toResult(json, response.status)));
+    return response;
+  }
+
+  const isXApi = (url) => /^https:\/\/(?:api\.)?x\.com\//.test(new URL(url, location.href).href);
+
   window.fetch = function fetch(input, init) {
+    const isRequest = input instanceof Request;
+    const url = isRequest ? input.url : String(input);
+    try {
+      if (!authorization && needsAuthorization() && isXApi(url)) {
+        learnAuthorization(new Headers(init?.headers ?? (isRequest ? input.headers : undefined)));
+      }
+    } catch {
+      // 不正な指定は、本来のfetchに判断させる。
+    }
     if (enabled) {
-      const post = Net.inspectPost(input instanceof Request ? input.url : input, init?.body);
+      const post = Net.inspectPost(url, init?.body);
       if (post) {
         const decision = ask("decide", { text: post.text });
+        if (decision?.action === "send") return fetchAs(input, init, post, decision);
         if (decision && decision.action !== "pass") {
-          emit("result", {
-            status: "blocked",
-            reason: decision.reason ?? "Xの投稿方法が変わったため、投稿できません。",
-            text: post.text,
-            intentId: decision.intentId ?? null
-          });
+          reportBlocked(decision.reason, post, decision);
           return Promise.reject(new TypeError("Failed to fetch"));
+        }
+      } else if (!isRequest && Net.isMediaInit(url)) {
+        const userId = ask("upload-target")?.userId;
+        if (userId) {
+          return nativeFetch.call(window, uploadUrlFor(url, userId), init).then((response) => {
+            // 投稿より先に対応付けが終わるよう、読み取りを待ってから返す。
+            return response.clone().json().catch(() => null).then((json) => {
+              rememberMedia(json, userId);
+              return response;
+            });
+          });
         }
       }
     }
     return nativeFetch.apply(this, arguments);
   };
 
+  // 新しいUIはサーバーで作った画面をReactが引き継ぐ。その前に部品を足すと表示が作り直されるため、完了を調べる。
+  on("hydration-check", () => {
+    const nodes = [...document.querySelectorAll("main textarea, main button[data-slot]")];
+    const taken = nodes.length > 0 && nodes.every((node) => Object.keys(node).some((key) => key.startsWith("__react")));
+    emit("hydration", { ready: taken || performance.now() > 10000 });
+  });
   on("enable", (detail) => {
     enabled = detail.enabled === true;
     if (!enabled) {

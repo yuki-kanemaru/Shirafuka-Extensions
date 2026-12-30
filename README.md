@@ -154,6 +154,7 @@ npm run test:bridge:e2e       # 新しいChromiumの一時プロファイル2つ
 npm run test:bridge:tabs      # 自動タブ選択・新規作成・権限オフを確認
 npm run test:x                # 模擬のx.comで投稿アカウントの選択を確認（実際のXへは通信しない）
 npm run test:x:follow         # 模擬のx.comで別アカウントフォローを確認（実際のXへは通信しない）
+npm run test:x:new            # 新しいUIのx.comを模して、上の2機能を確認（実際のXへは通信しない）
 npm run test:mtg              # 実Chromiumで MTG録音の開始→チャンク保存→停止→タブクローズ終了を確認
 ```
 

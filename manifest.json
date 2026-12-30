@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Shirafuka Extensions",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Googleカレンダーのプリセット切替、BookWalkerの一括チェック、Ctrl+Enter送信、pixiv外部リンクの直接移動、momon:GAの広告非表示と横読みビューア、Xの投稿アカウント選択と別アカウントフォロー、DSHへのブラウザ共有をまとめた拡張機能です。",
   "icons": {
     "16": "src/icons/icon-16.png",

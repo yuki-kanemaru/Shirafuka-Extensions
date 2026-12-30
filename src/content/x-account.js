@@ -4,11 +4,15 @@
   "use strict";
 
   const Core = globalThis.ShirafukaXAccountCore;
-  const { emit, on, el, avatar, theme, showNotice, clearNotice } = globalThis.ShirafukaXAccountUi;
-  // クラス名や表示言語に頼らず、Xが付けているdata-testidで探す。
-  const COMPOSER = '[data-testid^="tweetTextarea_"][role="textbox"]';
+  const { emit, on, el, isHydrated, avatar, theme, showNotice, clearNotice } = globalThis.ShirafukaXAccountUi;
+  // クラス名や表示言語に頼らず、Xが付けている属性で探す。
+  // 以前からのUIはdata-testid付きの編集欄（Draft.js）、新しいUIはdata-composer内のtextarea。
+  const FIELD = '[data-composer] textarea[aria-autocomplete="list"]';
+  const COMPOSER = `[data-testid^="tweetTextarea_"][role="textbox"], ${FIELD}`;
   const AVATAR = '[data-testid^="UserAvatar-Container-"]';
-  const POST_BUTTON = '[data-testid="tweetButton"], [data-testid="tweetButtonInline"]';
+  // 新しいUIの投稿ボタンに固有の目印はない。文字だけのボタンを広めに拾っても、記録が増えるだけで害はない。
+  const TEXT_BUTTON = 'button[data-slot="xds-button"]:not([aria-label])';
+  const POST_BUTTON = `[data-testid="tweetButton"], [data-testid="tweetButtonInline"], form:has([data-composer]) ${TEXT_BUTTON}, [data-composer] form ${TEXT_BUTTON}`;
   const EXCLUDED_PATH = /^\/(?:messages|i\/(?:chat|grok))(?:\/|$)/;
   const RESTORE_MS = 10 * 60 * 1000;
 
@@ -37,16 +41,35 @@
     if (!(element instanceof Element)) return null;
     const dialog = element.closest('[role="dialog"]');
     if (dialog) return dialog;
+    const form = element.closest("form");
+    if (form?.querySelector(FIELD)) return form;
     for (let node = element; node && node !== document.body; node = node.parentElement) {
       if (node.querySelector(COMPOSER) && node.querySelector(POST_BUTTON)) return node;
     }
     return null;
   }
 
+  const isField = (composer) => composer instanceof HTMLTextAreaElement;
+
+  // 新しいUIの自分のアイコン。画像の枠は中身を切り抜くため、並びの中でアイコンの直前に置いて重ねる。
+  function fieldAvatarSlot(composer) {
+    const form = composer.closest("form");
+    const own = accountById(Core.currentUserId(document.cookie));
+    const image = [...(form?.querySelectorAll('img[alt^="@"]') ?? [])].filter((node) =>
+      (node.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      !node.closest("[data-post-avatar], .shirafuka-x-account") &&
+      (!own || node.alt.toLowerCase() === `@${own.screenName.toLowerCase()}`)).at(-1);
+    if (!image) return null;
+    let item = image;
+    while (item.parentElement !== form && item.parentElement.childElementCount === 1) item = item.parentElement;
+    return { parent: item.parentElement, before: item, size: image.offsetWidth || 40 };
+  }
+
   // 投稿欄の左にある自分のアイコン。範囲の外にあることもあるため、入力欄から外側へ探す。
   // 引用元は入力欄より後ろ、返信先は前にあるので、入力欄の直前にある自分のものだけを使う。
   function avatarSlot(scope) {
     const composer = composersIn(scope)[0];
+    if (isField(composer)) return fieldAvatarSlot(composer);
     const own = accountById(Core.currentUserId(document.cookie));
     const isOwn = (slot) => {
       if (!(slot.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
@@ -57,7 +80,7 @@
     const limit = composer.closest('[role="dialog"], main') ?? document.body;
     for (let node = composer.parentElement; node; node = node === limit ? null : node.parentElement) {
       const slot = [...node.querySelectorAll(AVATAR)].filter(isOwn).at(-1);
-      if (slot) return slot;
+      if (slot) return { parent: slot, before: null, size: null };
     }
     return null;
   }
@@ -66,12 +89,14 @@
 
   // Xの編集欄（Draft.js）は、段落ごとにdata-blockの要素を持つ。
   function textOf(composer) {
+    if (isField(composer)) return composer.value;
     const blocks = [...composer.querySelectorAll('[data-block="true"]')];
     return blocks.length > 0 ? blocks.map((block) => block.textContent).join("\n") : composer.textContent;
   }
 
   // カーソルが最初の段落にあるときだけ、本文先頭からの文字数を返す。
   function caretOf(composer) {
+    if (isField(composer)) return composer.selectionStart === composer.selectionEnd ? composer.selectionStart : null;
     const selection = getSelection();
     if (!selection.isCollapsed || !selection.anchorNode) return null;
     const first = composer.querySelector('[data-block="true"]');
@@ -158,6 +183,10 @@
     if (EXCLUDED_PATH.test(location.pathname)) return;
     const found = [...document.querySelectorAll(COMPOSER)];
     if (found.length === 0) return;
+    if (found.some(isField) && !isHydrated()) {
+      scheduleScan(300);
+      return;
+    }
     if (!accounts && !accountsError) {
       requestAccounts();
       return;
@@ -170,7 +199,7 @@
       const slot = scope && avatarSlot(scope);
       if (!slot) continue;
       let state = scopes.get(scope);
-      if (state && state.bar.parentElement === slot) continue;
+      if (state && state.bar.parentElement === slot.parent) continue;
       if (!state) {
         state = createState(scope);
         const texts = textsIn(scope).map(Core.normalizeText).filter(Boolean);
@@ -178,7 +207,9 @@
         if (index >= 0) [{ userId: state.userId }] = detached.splice(index, 1);
         state.texts = textsIn(scope);
       }
-      slot.append(state.bar);
+      state.bar.classList.toggle("sx-over", slot.size !== null);
+      state.bar.style.width = state.bar.style.height = slot.size === null ? "" : `${slot.size}px`;
+      slot.parent.insertBefore(state.bar, slot.before);
       renderBar(state);
     }
   }
@@ -203,6 +234,14 @@
     if (state.menuElement.matches(":popover-open")) state.menuElement.hidePopover();
   }
 
+  // 「/」で開いたときに一覧を合わせる、本文の1行目の位置。
+  function firstLine(composer) {
+    if (!isField(composer)) return composer?.querySelector('[data-block="true"]')?.getBoundingClientRect();
+    const box = composer.getBoundingClientRect();
+    const height = parseFloat(getComputedStyle(composer).lineHeight) || 24;
+    return { left: box.left, top: box.top, bottom: box.top + height };
+  }
+
   function openMenu(state, composer, slash) {
     if (menu && menu.state !== state) closeMenu();
     const items = accounts ? Core.filterAccounts(accounts, slash?.query) : [];
@@ -216,8 +255,7 @@
     if (!state.menuElement.isConnected) return;
     if (!state.menuElement.matches(":popover-open")) state.menuElement.showPopover();
     // 「/」で開いたときは、打っている文字を隠さないよう本文の行の下に出す。
-    const line = slash && composer?.querySelector('[data-block="true"]');
-    const anchor = (line || state.openButton).getBoundingClientRect();
+    const anchor = (slash && firstLine(composer)) || state.openButton.getBoundingClientRect();
     const box = state.menuElement.getBoundingClientRect();
     const below = anchor.bottom + 6;
     const top = below + box.height <= innerHeight ? below : Math.max(8, anchor.top - box.height - 6);
@@ -259,6 +297,12 @@
   // 画面への反映は後から行われるので、途中経過は見ずに文字数分を送る。
   function removeSlash(composer, slash) {
     composer.focus();
+    if (isField(composer)) {
+      // 通常の入力と同じ扱いになり、Xの状態にも元に戻す操作にも反映される。
+      composer.setSelectionRange(0, slash.length);
+      document.execCommand("delete");
+      return;
+    }
     const count = Array.from(textOf(composer).slice(0, slash.length)).length;
     for (let index = 0; index < count; index += 1) {
       composer.dispatchEvent(new KeyboardEvent("keydown", {
