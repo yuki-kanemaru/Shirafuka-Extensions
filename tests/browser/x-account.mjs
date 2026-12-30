@@ -38,11 +38,13 @@ function findChromiumExecutable() {
 }
 
 // 2026-12-30に実際のXで確認した構造（Draft.jsの編集欄・data-testid・XHR）のうち、頼る部分だけを再現する。
-const composer = (button) => `<div data-testid="UserAvatar-Container-main_acc" style="position:relative;width:40px;height:40px;background:#9ab;border-radius:50%"></div><div data-testid="tweetTextarea_0_label"><div data-testid="tweetTextarea_0" role="textbox" contenteditable="true"><div data-block="true"><br></div></div></div><button data-testid="${button}">ポスト</button>`;
+// 自分のアイコンは入力欄と投稿ボタンを含む範囲の外にあり、引用カードは入力欄のすぐ下にある。
+const icon = (name) => `<div data-testid="UserAvatar-Container-${name}" style="position:relative;width:40px;height:40px;background:#9ab;border-radius:50%"></div>`;
+const composer = (button, card = "") => `${icon("main_acc")}<div><div><div data-testid="tweetTextarea_0_label"><div data-testid="tweetTextarea_0" role="textbox" contenteditable="true"><div data-block="true"><br></div></div></div>${card}</div><button data-testid="${button}">ポスト</button></div>`;
 const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>X</title>
 <style>body{font-family:sans-serif;background:#fff}#home,#reply{width:560px;margin:24px;padding:12px;border:1px solid #ccc}[role=textbox]{min-height:28px}</style>
 <script src="https://abs.twimg.com/responsive-web/client-web/main.test.js"></script></head>
-<body><div id="home">${composer("tweetButtonInline")}</div><div id="reply" role="dialog">${composer("tweetButton")}</div>
+<body><div id="home">${composer("tweetButtonInline")}</div><div id="reply" role="dialog">${icon("reply_to")}${composer("tweetButton", icon("quoted"))}</div>
 <script>
 window.errors = [];
 const xhr = (method, url, body) => new Promise((resolve, reject) => {
@@ -150,7 +152,9 @@ try {
   const home = page.locator("#home");
   const box = home.locator("[role=textbox]");
   const value = async () => (await box.textContent()).trim();
-  const clear = async () => { await box.click(); await page.keyboard.press("End"); for (let n = (await value()).length; n > 0; n -= 1) await page.keyboard.press("Backspace"); };
+  // 編集欄は入力を後から画面へ反映するため、空になるまで待つ。
+  const untilEmpty = () => page.waitForFunction(() => document.querySelector("#home [role=textbox]").textContent.trim() === "", null, { timeout: 5000 });
+  const clear = async () => { await box.click(); await page.keyboard.press("End"); for (let n = (await value()).length; n > 0; n -= 1) await page.keyboard.press("Backspace"); await untilEmpty(); };
   const label = home.locator(".sx-label");
   const notice = page.locator(".sx-notice p");
   const top = await box.evaluate((node) => node.getBoundingClientRect().top);
@@ -165,7 +169,7 @@ try {
     await home.locator(".sx-option").first().waitFor();
     await box.press("Enter");
     await label.filter({ hasText: "@sub_acc" }).waitFor();
-    assert.equal(await value(), "");
+    await untilEmpty();
     if (text) await box.pressSequentially(text);
   };
 
@@ -240,6 +244,27 @@ try {
   step("画像は選択先に使用を許可したものだけ送る");
 
   const reply = page.locator("#reply");
+  assert.equal(await page.locator("[data-testid=UserAvatar-Container-main_acc] > .sx-bar").count(), 2);
+  assert.equal(await page.locator("[data-testid=UserAvatar-Container-quoted] .sx-bar, [data-testid=UserAvatar-Container-reply_to] .sx-bar").count(), 0);
+  step("返信先や引用元ではなく、自分のアイコンに付ける");
+
+  // 投稿ポップアップを開閉すると、URLだけが /compose/post に変わって戻る。
+  await clear();
+  for (const target of ["/compose/post", "/home"]) {
+    await page.evaluate((to) => { history.pushState({}, "", to); document.body.append(document.createElement("i")); }, target);
+    await page.waitForTimeout(400);
+  }
+  assert.equal(await home.locator(".sx-bar").count(), 1);
+  await page.evaluate(() => { window.extra = {}; });
+  await home.locator(".sx-open").click();
+  await home.locator(".sx-option", { hasText: "@sub_acc" }).click();
+  await box.pressSequentially("開閉後の投稿");
+  const beforeReopen = posts.length;
+  await submit();
+  await page.waitForFunction(() => document.querySelector("#home [role=textbox]").textContent === "");
+  assert.equal(posts.length, beforeReopen + 1);
+  assert.deepEqual(posts.at(-1), { user: "2", text: "開閉後の投稿" });
+  step("投稿ポップアップを開閉した後も、選んだアカウントで投稿する");
   await reply.locator("[role=textbox]").click();
   await page.keyboard.type("/sub");
   await reply.locator(".sx-option").first().waitFor();

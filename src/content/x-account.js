@@ -49,22 +49,32 @@
 
   // ---- 投稿欄 ----
 
-  // ダイアログと投稿専用ページは全体で1つ、それ以外は投稿ボタンを含む最小の範囲を1つの投稿欄とする。
+  // ダイアログは全体で1つ、それ以外は投稿ボタンを含む最小の範囲を1つの投稿欄とする。
+  // ポップアップの開閉でURLが変わっても同じ範囲になるよう、URLでは判断しない。
   function scopeOf(element) {
     if (!(element instanceof Element)) return null;
-    const whole = element.closest('[role="dialog"]') ??
-      (location.pathname.startsWith("/compose/") ? element.closest("main") : null);
-    if (whole) return whole;
+    const dialog = element.closest('[role="dialog"]');
+    if (dialog) return dialog;
     for (let node = element; node && node !== document.body; node = node.parentElement) {
       if (node.querySelector(COMPOSER) && node.querySelector(POST_BUTTON)) return node;
     }
     return null;
   }
 
-  // 投稿欄の左にある自分のアイコン。返信先のアイコンを拾わないよう、入力欄に最も近いものを選ぶ。
+  // 投稿欄の左にある自分のアイコン。範囲の外にあることもあるため、入力欄から外側へ探す。
+  // 引用元は入力欄より後ろ、返信先は前にあるので、入力欄の直前にある自分のものだけを使う。
   function avatarSlot(scope) {
-    for (let node = composersIn(scope)[0]; node; node = node === scope ? null : node.parentElement) {
-      const slot = node.querySelector(AVATAR);
+    const composer = composersIn(scope)[0];
+    const own = accountById(Core.currentUserId(document.cookie));
+    const isOwn = (slot) => {
+      if (!(slot.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+      const tweet = slot.closest('[data-testid="tweet"]');
+      if (tweet && !tweet.contains(composer)) return false;
+      return !own || slot.dataset.testid.toLowerCase() === `useravatar-container-${own.screenName.toLowerCase()}`;
+    };
+    const limit = composer.closest('[role="dialog"], main') ?? document.body;
+    for (let node = composer.parentElement; node; node = node === limit ? null : node.parentElement) {
+      const slot = [...node.querySelectorAll(AVATAR)].filter(isOwn).at(-1);
       if (slot) return slot;
     }
     return null;
@@ -346,6 +356,8 @@
       if (event.target.closest?.(COMPOSER)) recordIntent(event.target);
       return;
     }
+    // 素早く消して打ち直すと空になった瞬間を検知できないため、「/」の入力でも閉じた記録を消す。
+    if (event.key === "/" || event.key === "／") dismissed = null;
     if (!menu) return;
     if (event.key === "Escape") {
       if (menu.slash) dismissed = menu.composer;
