@@ -116,6 +116,18 @@
     return { status: "unknown" };
   }
 
+  // 指定した2人の関係を読む。想定と違う相手の応答は使わない。
+  function parseRelationship(json, sourceId, targetId) {
+    const source = json?.relationship?.source;
+    const target = json?.relationship?.target;
+    if (String(source?.id_str ?? "") !== sourceId || String(target?.id_str ?? "") !== targetId) return null;
+    if (source.blocking === true) return "blocking";
+    if (source.blocked_by === true) return "blocked";
+    if (source.following === true) return "following";
+    if (source.following_requested === true) return "requested";
+    return source.following === false ? "none" : null;
+  }
+
   globalThis.ShirafukaXAccountNet = Object.freeze({
     MULTI_USER_HEADER,
     parseAccounts,
@@ -124,6 +136,7 @@
     inspectPost,
     parseViewerPath,
     viewerUserId,
-    parsePostResult
+    parsePostResult,
+    parseRelationship
   });
 })();

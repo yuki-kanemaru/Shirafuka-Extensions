@@ -17,6 +17,7 @@ const featurePixivJump = $("#feature-pixiv-jump");
 const featureMomongaAd = $("#feature-momonga-ad");
 const featureMomongaReader = $("#feature-momonga-reader");
 const featureXAccount = $("#feature-x-account");
+const featureXFollow = $("#feature-x-follow");
 const featureMtgListen = $("#feature-mtg-listen");
 
 let features = null;
@@ -127,6 +128,7 @@ function renderFeatures() {
   featureMomongaAd.checked = features.momongaAdHide;
   featureMomongaReader.checked = features.momongaReader;
   featureXAccount.checked = features.xPostAccount;
+  featureXFollow.checked = features.xFollowAccount;
   featureMtgListen.checked = features.mtgListen;
 }
 
@@ -156,9 +158,10 @@ function renderHint() {
     return;
   }
   if (isXTab(activeTab)) {
-    hint.textContent = features.xPostAccount
-      ? "投稿欄の先頭で「/」を打つか、欄の左のアイコンを押すと投稿アカウントを選べます。"
-      : "投稿アカウントの選択は無効です。上のスイッチで有効にしてください。";
+    const notes = [];
+    notes.push(features.xPostAccount ? "投稿欄の先頭で「/」を打つか、欄の左のアイコンを押すと投稿アカウントを選べます。" : "投稿アカウントの選択は無効です。");
+    notes.push(features.xFollowAccount ? "プロフィールのフォローボタン横の「⌄」から、別のアカウントでフォローできます。" : "別アカウントフォローは無効です。");
+    hint.textContent = notes.join(" ");
     return;
   }
   hint.textContent = "Googleカレンダー・BookWalkerの作品一覧・対応チャットを開くと操作できます。";
@@ -235,13 +238,14 @@ featurePixivJump.addEventListener("change", () => { void updateFeature("pixivDir
 featureMomongaAd.addEventListener("change", () => { void updateFeature("momongaAdHide", featureMomongaAd.checked); });
 featureMomongaReader.addEventListener("change", () => { void updateFeature("momongaReader", featureMomongaReader.checked); });
 featureXAccount.addEventListener("change", () => { void updateFeature("xPostAccount", featureXAccount.checked); });
+featureXFollow.addEventListener("change", () => { void updateFeature("xFollowAccount", featureXFollow.checked); });
 featureMtgListen.addEventListener("change", () => { void updateFeature("mtgListen", featureMtgListen.checked); });
 
 async function init() {
   try {
     features = await loadFeatures();
   } catch {
-    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, xPostAccount: true, mtgListen: false };
+    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, xPostAccount: true, xFollowAccount: true, mtgListen: false };
   }
   await render();
 }

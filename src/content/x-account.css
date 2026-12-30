@@ -128,48 +128,13 @@
   display: none !important;
 }
 
-.shirafuka-x-account .sx-menu {
-  position: fixed;
-  box-sizing: border-box;
-  margin: 0;
-  border: 1px solid var(--sx-line);
-  border-radius: 12px;
-  background: var(--sx-bg);
-  color: var(--sx-fg);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
-}
-
-.shirafuka-x-account .sx-menu {
-  inset: auto;
-  width: 280px;
-  max-height: 320px;
-  padding: 6px;
-  overflow-y: auto;
-}
-
 .shirafuka-x-account .sx-menu:not(:popover-open),
 .shirafuka-x-account.sx-notice:not(:popover-open) {
   display: none;
 }
 
-.shirafuka-x-account .sx-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px;
-  border-radius: 8px;
-  text-align: left;
-}
-
 .shirafuka-x-account .sx-option[aria-selected="true"] {
   background: var(--sx-hover);
-}
-
-.shirafuka-x-account .sx-option img,
-.shirafuka-x-account .sx-option .sx-blank {
-  width: 32px;
-  height: 32px;
 }
 
 .shirafuka-x-account .sx-names {
@@ -183,11 +148,6 @@
 
 .shirafuka-x-account .sx-sub {
   color: var(--sx-sub);
-}
-
-.shirafuka-x-account .sx-message {
-  margin: 0;
-  padding: 8px;
 }
 
 /* Xの「ポストを削除しました」などのトーストに合わせる。 */
@@ -243,4 +203,161 @@
   padding: 0;
   color: var(--sx-accent);
   font-weight: 700;
+}
+
+/* プロフィールのフォローボタンの横に置く、別アカウント用のボタン。 */
+.shirafuka-x-account.sx-follow {
+  flex: none;
+  align-self: flex-start;
+  margin: 0 0 12px 8px;
+}
+
+.shirafuka-x-account .sx-follow-open {
+  display: block;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--sx-line);
+  border-radius: 50%;
+}
+
+.shirafuka-x-account .sx-follow-open:hover {
+  background: var(--sx-hover);
+}
+
+.shirafuka-x-account .sx-follow-open::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: -4px auto 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* 投稿先とフォローの一覧。X本来のメニューとフォローボタンの見た目に合わせる。 */
+.shirafuka-x-account .sx-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  max-height: 336px;
+  margin: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+  background: var(--sx-bg);
+  color: var(--sx-fg);
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 0 15px rgba(101, 119, 134, 0.2), 0 0 3px 1px rgba(101, 119, 134, 0.15);
+  font-family: TwitterChirp, "Segoe UI", Meiryo, sans-serif;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.shirafuka-x-account[data-theme="dark"] .sx-menu {
+  box-shadow: 0 0 15px rgba(255, 255, 255, 0.2), 0 0 3px 1px rgba(255, 255, 255, 0.15);
+}
+
+.shirafuka-x-account .sx-heading {
+  margin: 0;
+  padding: 6px 16px 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.shirafuka-x-account .sx-message {
+  margin: 0;
+  padding: 8px 16px;
+}
+
+.shirafuka-x-account .sx-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  text-align: left;
+}
+
+.shirafuka-x-account .sx-option img,
+.shirafuka-x-account .sx-option .sx-blank {
+  width: 40px;
+  height: 40px;
+}
+
+.shirafuka-x-account .sx-option:not(:disabled):hover {
+  background: var(--sx-hover);
+}
+
+.shirafuka-x-account .sx-option:disabled {
+  cursor: default;
+}
+
+.shirafuka-x-account .sx-state {
+  flex: none;
+  color: var(--sx-sub);
+  font-size: 13px;
+}
+
+/* 押せる状態だけを、Xのフォローボタンと同じ形にする。 */
+.shirafuka-x-account .sx-state[data-state="none"],
+.shirafuka-x-account .sx-state[data-state="following"] {
+  box-sizing: border-box;
+  min-width: 116px;
+  height: 32px;
+  padding: 0 15px;
+  border: 1px solid var(--sx-fg);
+  border-radius: 999px;
+  background: var(--sx-fg);
+  color: var(--sx-bg);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+}
+
+.shirafuka-x-account .sx-state[data-state="following"] {
+  border-color: var(--sx-line);
+  background: transparent;
+  color: var(--sx-fg);
+}
+
+.shirafuka-x-account .sx-option:is(:hover, :focus-visible) .sx-state[data-hover] {
+  border-color: #f4212e;
+  color: #f4212e;
+  font-size: 0;
+}
+
+.shirafuka-x-account .sx-option:is(:hover, :focus-visible) .sx-state[data-hover]::after {
+  content: attr(data-hover);
+  font-size: 14px;
+}
+
+.shirafuka-x-account .sx-confirm {
+  display: flex;
+  gap: 12px;
+  padding: 8px 16px;
+}
+
+.shirafuka-x-account .sx-confirm button {
+  flex: 1;
+  padding: 8px 16px;
+  text-align: center;
+  border: 1px solid var(--sx-line);
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.shirafuka-x-account .sx-confirm .sx-cancel:hover {
+  background: var(--sx-hover);
+}
+
+.shirafuka-x-account .sx-confirm .sx-danger {
+  border-color: #f4212e;
+  background: #f4212e;
+  color: #fff;
 }

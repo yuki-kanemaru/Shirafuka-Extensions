@@ -4,7 +4,7 @@
   "use strict";
 
   const Core = globalThis.ShirafukaXAccountCore;
-  const PREFIX = "shirafuka-x:";
+  const { emit, on, el, avatar, theme, showNotice, clearNotice } = globalThis.ShirafukaXAccountUi;
   // クラス名や表示言語に頼らず、Xが付けているdata-testidで探す。
   const COMPOSER = '[data-testid^="tweetTextarea_"][role="textbox"]';
   const AVATAR = '[data-testid^="UserAvatar-Container-"]';
@@ -28,24 +28,6 @@
   let composing = false;
   let menu = null; // { state, composer, slash, items, index }
   let dismissed = null; // Escで閉じた投稿欄。「/」が消えるまで開き直さない。
-  let notice = null;
-  let noticeTimer = null;
-
-  // ---- ページ側との通信 ----
-
-  function emit(name, detail = {}) {
-    document.dispatchEvent(new CustomEvent(PREFIX + name, { detail: JSON.stringify(detail) }));
-  }
-
-  function on(name, listener) {
-    document.addEventListener(PREFIX + name, (event) => {
-      try {
-        listener(JSON.parse(event.detail || "{}"));
-      } catch (error) {
-        console.error("[Shirafuka] X投稿アカウント", error);
-      }
-    });
-  }
 
   // ---- 投稿欄 ----
 
@@ -104,28 +86,6 @@
   const textsIn = (scope) => composersIn(scope).map(textOf);
   const accountById = (userId) => accounts?.find((account) => account.userId === userId) ?? null;
   const isOwnUi = (element) => Boolean(element?.closest?.(".shirafuka-x-account"));
-
-  function el(tag, className = "", text = "") {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text) node.textContent = text;
-    if (tag === "button") node.type = "button";
-    return node;
-  }
-
-  function avatar(account) {
-    if (!account?.avatarUrl) return el("span", "sx-blank");
-    const image = el("img");
-    image.src = account.avatarUrl;
-    image.alt = "";
-    return image;
-  }
-
-  function theme() {
-    const [r, g, b, a] = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
-    if (r === undefined || a === 0) return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    return (r + g + b) / 3 < 128 ? "dark" : "light";
-  }
 
   function renderBar(state) {
     const selected = accountById(state.userId);
@@ -455,45 +415,6 @@
     });
   });
 
-  function showNotice(message, { error = false, url = null, text = "" } = {}) {
-    notice?.remove();
-    clearTimeout(noticeTimer);
-    notice = el("div", "shirafuka-x-account sx-notice");
-    notice.popover = "manual";
-    notice.dataset.theme = theme();
-    notice.dataset.kind = error ? "error" : "info";
-    notice.setAttribute("role", error ? "alert" : "status");
-    const actions = el("div", "sx-actions");
-    if (url) {
-      const link = el("a", "", "表示");
-      link.href = url;
-      link.target = "_blank";
-      link.rel = "noopener";
-      actions.append(link);
-    }
-    if (error && text) {
-      const copy = el("button", "", "本文をコピー");
-      copy.addEventListener("click", () => {
-        void navigator.clipboard.writeText(text).then(
-          () => { copy.textContent = "コピーしました"; },
-          () => { copy.textContent = "コピーできませんでした"; }
-        );
-      });
-      actions.append(copy);
-    }
-    const current = notice;
-    if (error) {
-      // 失敗は見落とさないよう、閉じるまで残す。
-      const close = el("button", "", "閉じる");
-      close.addEventListener("click", () => current.remove());
-      actions.append(close);
-    }
-    notice.append(el("p", "", message), actions);
-    document.body.append(notice);
-    notice.showPopover();
-    if (!error) noticeTimer = setTimeout(() => current.remove(), 8000);
-  }
-
   // ---- 開始と停止 ----
 
   const listeners = [
@@ -526,10 +447,9 @@
     listeners.forEach(([type, listener]) => window.removeEventListener(type, listener, true));
     observer.disconnect();
     clearTimeout(scanTimer);
-    clearTimeout(noticeTimer);
     scanTimer = null;
     closeMenu();
-    notice?.remove();
+    clearNotice();
     for (const state of scopes.values()) state.bar.remove();
     scopes.clear();
     ledger.clear();

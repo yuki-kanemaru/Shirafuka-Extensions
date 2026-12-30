@@ -12,6 +12,7 @@
     momongaAdHide: true,
     momongaReader: true,
     xPostAccount: true,
+    xFollowAccount: true,
     mtgListen: false
   });
 
@@ -25,6 +26,7 @@
       momongaAdHide: source.momongaAdHide !== false,
       momongaReader: source.momongaReader !== false,
       xPostAccount: source.xPostAccount !== false,
+      xFollowAccount: source.xFollowAccount !== false,
       mtgListen: source.mtgListen === true
     };
   }

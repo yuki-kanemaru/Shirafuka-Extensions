@@ -1,4 +1,4 @@
-// Xのページ側（MAIN world）で動き、選択されたアカウントとして投稿を送る。
+// Xのページ側（MAIN world）で動き、選択されたアカウントとして投稿・フォローを送る。
 // 認証ヘッダーはX自身の通信からメモリ上で借りるだけで、保存もページ外への送信もしない。
 (() => {
   "use strict";
@@ -13,6 +13,8 @@
   const { open: nativeOpen, send: nativeSend, setRequestHeader: nativeSetHeader } = XMLHttpRequest.prototype;
 
   let enabled = null; // 設定を受け取るまではnull。通信への介入はtrueのときだけ行う。
+  let followEnabled = null;
+  let followBusy = false;
   let authorization = null;
   let authWaiters = [];
   let viewerPath = null;
@@ -54,7 +56,16 @@
     });
   }
 
-  async function apiGet(path, userId = null) {
+  // どちらかの機能が使う間（設定を受け取る前も含む）だけ、認証ヘッダーを持つ。
+  const needsAuthorization = () => enabled !== false || followEnabled !== false;
+  function releaseAuthorization() {
+    if (!needsAuthorization()) authorization = null;
+  }
+
+  const viewingUserId = () => /(?:^|;\s*)twid=(?:"?)u%3D(\d+)/.exec(document.cookie)?.[1] ?? null;
+
+  // bodyを渡したときだけPOSTする。応答の成否は呼び出し側で判断する。
+  async function apiSend(path, userId = null, body = undefined) {
     await waitForAuthorization();
     const csrf = /(?:^|;\s*)ct0=([^;]+)/.exec(document.cookie)?.[1];
     if (!csrf) throw new Error("Xのログイン状態を確認できませんでした。");
@@ -65,12 +76,19 @@
       "x-twitter-active-user": "no"
     };
     if (userId) headers[Net.MULTI_USER_HEADER] = userId;
-    const response = await nativeFetch.call(window, `/i/api${path}`, {
+    if (body) headers["content-type"] = "application/x-www-form-urlencoded";
+    return nativeFetch.call(window, `/i/api${path}`, {
+      method: body ? "POST" : "GET",
+      body,
       headers,
       credentials: "include",
       cache: "no-store",
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
     });
+  }
+
+  async function apiGet(path, userId = null) {
+    const response = await apiSend(path, userId);
     if (!response.ok) throw new Error(`Xから取得できませんでした（HTTP ${response.status}）。`);
     return response.json();
   }
@@ -112,6 +130,92 @@
       throw new Error(`@${screenName} として投稿できることを確認できませんでした。`);
     }
   }
+
+  // ---- 別アカウントでのフォロー ----
+
+  async function readRelationship(userId, targetId) {
+    const query = new URLSearchParams({ source_id: userId, target_id: targetId });
+    const json = await apiGet(`/1.1/friendships/show.json?${query}`, userId);
+    return Net.parseRelationship(json, userId, targetId);
+  }
+
+  async function loadFollowAccounts({ requestId, targetId }) {
+    if (!followEnabled || !/^\d+$/.test(targetId)) return;
+    try {
+      const accounts = Net.parseAccounts(await apiGet("/1.1/account/multi/list.json"));
+      const current = viewingUserId();
+      if (!accounts || !current) throw new Error("アカウント一覧を確認できませんでした。");
+      // 閲覧中のアカウントはX本来のボタンに任せ、相手本人も除く。
+      const others = accounts.filter(({ userId }) => userId !== current && userId !== targetId);
+      emit("follow-accounts", {
+        requestId,
+        accounts: await Promise.all(others.map(async (account) => ({
+          ...account,
+          state: await readRelationship(account.userId, targetId).catch(() => null) ?? "error"
+        })))
+      });
+    } catch (error) {
+      emit("follow-accounts", { requestId, error: error?.message || "アカウント一覧を取得できませんでした。" });
+    }
+  }
+
+  // 送信は1回だけ。直後の応答には前の状態が入ることがあるため、関係を取得し直して成否を決める。
+  async function changeFollow({ action, userId, screenName, targetId }) {
+    const follow = action === "follow";
+    const done = (state) => {
+      if (follow && state === "requested") return { status: "requested" };
+      return state === (follow ? "following" : "none") ? { status: "success" } : null;
+    };
+    try {
+      await verifyAccount(userId, screenName);
+      const before = await readRelationship(userId, targetId);
+      if (done(before)) return done(before);
+      if (before !== (follow ? "none" : "following")) throw new Error("相手との関係が変わっています。一覧を開き直してください。");
+      if (!followEnabled) throw new Error("機能がオフになりました。");
+      if (viewingUserId() === userId) throw new Error("閲覧中のアカウントが変わっています。ページを再読み込みしてください。");
+    } catch (error) {
+      return { status: "blocked", reason: error?.message || "アカウントを確認できませんでした。" };
+    }
+
+    let refused = null;
+    try {
+      const response = await apiSend(
+        `/1.1/friendships/${follow ? "create" : "destroy"}.json`,
+        userId,
+        new URLSearchParams({ user_id: targetId, skip_status: "1" }).toString()
+      );
+      if (response.status >= 400 && response.status < 500) {
+        const json = await response.json().catch(() => null);
+        refused = String(json?.errors?.[0]?.message ?? `HTTP ${response.status}`);
+      }
+    } catch {
+      // 届いたかどうか分からないので、再送せずに関係を確かめる。
+    }
+    for (const delay of [600, 1500, 2500]) {
+      await new Promise((resolve) => { setTimeout(resolve, delay); });
+      const result = done(await readRelationship(userId, targetId).catch(() => null));
+      if (result) return result;
+      if (refused) return { status: "failed", reason: refused };
+    }
+    return { status: "unknown" };
+  }
+
+  async function runFollow(detail) {
+    const { requestId, action, userId, targetId } = detail;
+    const valid = (action === "follow" || action === "unfollow") && [userId, targetId].every((id) => /^\d+$/.test(id));
+    if (!followEnabled || followBusy || !valid || userId === targetId) {
+      emit("follow-result", { requestId, status: "blocked", reason: "ほかの操作が終わってから、もう一度お試しください。" });
+      return;
+    }
+    followBusy = true;
+    try {
+      emit("follow-result", { requestId, ...await changeFollow(detail) });
+    } finally {
+      followBusy = false;
+    }
+  }
+
+  // ---- 投稿 ----
 
   // 送信していないXHRを、通信失敗としてXへ伝える。
   function failRequest(xhr) {
@@ -197,7 +301,7 @@
 
   XMLHttpRequest.prototype.setRequestHeader = function setRequestHeader(name, value) {
     const headers = requests.get(this)?.headers;
-    if (headers && enabled !== false) {
+    if (headers && needsAuthorization()) {
       headers.set(String(name).toLowerCase(), String(value));
       const bearer = headers.get("authorization");
       if (!authorization && bearer?.startsWith("Bearer ") && headers.has("x-csrf-token")) {
@@ -246,9 +350,15 @@
   on("enable", (detail) => {
     enabled = detail.enabled === true;
     if (!enabled) {
-      authorization = null;
       mediaOwners.clear();
+      releaseAuthorization();
     }
   });
   on("load-accounts", () => { void loadAccounts(); });
+  on("follow-enable", (detail) => {
+    followEnabled = detail.enabled === true;
+    releaseAuthorization();
+  });
+  on("follow-load", (detail) => { void loadFollowAccounts(detail); });
+  on("follow-run", (detail) => { void runFollow(detail); });
 })();

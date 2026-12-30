@@ -11,6 +11,7 @@ export const FEATURE_DEFAULTS = Object.freeze({
   momongaAdHide: true,
   momongaReader: true,
   xPostAccount: true,
+  xFollowAccount: true,
   // MTGを聞かせる（試作）。録音を伴うため既定OFFで、明示的に true の場合だけ有効にする。
   mtgListen: false
 });
@@ -25,6 +26,7 @@ export function normalizeFeatures(value) {
     momongaAdHide: source.momongaAdHide !== false,
     momongaReader: source.momongaReader !== false,
     xPostAccount: source.xPostAccount !== false,
+    xFollowAccount: source.xFollowAccount !== false,
     mtgListen: source.mtgListen === true
   };
 }

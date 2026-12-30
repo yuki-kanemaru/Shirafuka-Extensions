@@ -133,3 +133,17 @@ test("投稿IDを確認できたときだけ成功とする", () => {
   assert.equal(Net.parsePostResult(null).status, "unknown");
   assert.equal(Net.parsePostResult({ data: { create_tweet: {} } }).status, "unknown");
 });
+
+test("フォロー関係は、指定した2人の応答だけを使う", () => {
+  const reply = (source, target = {}) => ({ relationship: { source: { id_str: "2", following: false, ...source }, target: { id_str: "9", ...target } } });
+  const read = (json) => Net.parseRelationship(json, "2", "9");
+  assert.equal(read(reply({})), "none");
+  assert.equal(read(reply({ following: true })), "following");
+  assert.equal(read(reply({ following_requested: true })), "requested");
+  assert.equal(read(reply({ blocking: true })), "blocking");
+  assert.equal(read(reply({ blocked_by: true })), "blocked");
+  assert.equal(read(reply({ id_str: "1" })), null);
+  assert.equal(read(reply({}, { id_str: "8" })), null);
+  assert.equal(read(reply({ following: undefined })), null);
+  assert.equal(read({ errors: [] }), null);
+});
