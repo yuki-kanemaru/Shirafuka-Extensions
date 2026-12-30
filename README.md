@@ -8,8 +8,9 @@
 - **pixivの外部リンクを直接開く** — 「pixivから別のサイトにジャンプしようとしています」の確認ページ（`jump.php`）を飛ばして、リンク先へそのまま移動
 - **とあるサイトの広告を消してるよ！** — 詳細は割愛
 - **横読みビューア** — 作品ページ右下の「📖 横読みで読む」ボタンで、縦スクロールのページをBOOK☆WALKER風の横めくりビューアで開く
+- **Xの投稿アカウント選択** — 投稿欄の先頭で `/` を打つかアイコンを押すと、アカウントを切り替えずに投稿先を選べる
 
-上記6機能はポップアップのスイッチで個別に無効化できます。
+上記7機能はポップアップのスイッチで個別に無効化できます。
 
 - **DSHブラウザ共有** — 明示的に共有したページをDSHから読み取り・スクロール。Tailscaleでつながった端末のブラウザも、名前を指定して切り替えられます。利用には[中継とDSH用バンドルの導入](docs/browser-bridge-setup.md)が必要です。
 
@@ -60,6 +61,19 @@ Google Chatでは、入力欄の近くで通常の送信ボタンを1つだけ�
 
 > 送信ボタンを押す方式のため、サイトが入力内容をまだ受け取っていない瞬間（変換直後など）にCtrl+Enterを押すと、何も起きないことがあります。その場合はもう一度押してください。
 
+### Xの投稿アカウント選択
+
+Xのアカウントメニューに追加済みのアカウントから、投稿ごとに投稿先を選べます。通常の投稿・返信・引用が対象です。
+
+1. 投稿欄の先頭で `/`（全角 `／` も可）を打つか、投稿欄の左にある自分のアイコンを押す
+2. `/名前` で絞り込み、↑↓で移動、Enter / Tabで決定、Escで閉じる
+3. アイコンが選んだアカウントに替わり、青い枠が付いた状態で投稿する。成功すると選択は解除される（アイコンに重ねると出る × でも解除できる）
+
+- 画像・動画は、**投稿先を選んだ後に**付けてください。
+- 選択先や投稿内容を確認できない場合は、送信を止めて理由を表示します。自動での再送はしません。
+- 予約投稿・投票・編集・コミュニティへの投稿には対応していません。
+- Xの非公開の仕組みを使うため、Xの変更で動かなくなることがあります。
+
 ### MTGを聞かせる（試作・既定OFF）
 
 オンラインMTGを受けているタブの音声（相手側 = `other`）と自分のマイク（`self`）を別々に録音し、約25秒ごとの WAV チャンクとして自宅PCの browser-relay へ保存します。将来 Muse（千咲）が直近の議論を踏まえて答えるための土台で、現段階では保存までです（文字起こし・取得APIは未実装）。
@@ -97,6 +111,10 @@ src/
     ctrl-enter.js             Enter=改行 / Ctrl+Enter=送信の組み込み
     momonga-adblock.js        とあるサイトの広告除去
     momonga-reader.js         とあるサイトの横めくりビューア
+    x-account-core.js         Xの「/」判定・絞り込み・投稿内容の照合（DOM非依存）
+    x-account.js / .css       Xの投稿欄に出す選択画面
+    x-account-net.js          Xの通信の解析（ページ側）
+    x-account-page.js         選んだアカウントとしての送信（ページ側）
   mtg/                        MTG録音（試作）：SW側・offscreen・AudioWorklet・WAV分割・マイク許可ページ
   lib/
     features.js               機能フラグ（ポップアップ側）
@@ -119,6 +137,7 @@ npm --prefix browser-relay test   # 中継の認証、失効、MCP接続
 npm run test:bridge:page      # 実Chromiumで共有文書上の限定操作を確認
 npm run test:bridge:e2e       # 新しいChromiumの一時プロファイル2つで手動共有を確認
 npm run test:bridge:tabs      # 自動タブ選択・新規作成・権限オフを確認
+npm run test:x                # 模擬のx.comで投稿アカウントの選択を確認（実際のXへは通信しない）
 npm run test:mtg              # 実Chromiumで MTG録音の開始→チャンク保存→停止→タブクローズ終了を確認
 ```
 
@@ -139,6 +158,7 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 - `https://bookwalker.jp/*` — 「全てチェック」ボタンの挿入
 - `https://www.pixiv.net/jump.php*` — 外部リンク確認ページからリンク先への移動
 - `https://chatgpt.com/*` `https://chat.openai.com/*` `https://claude.ai/*` `https://gemini.google.com/*` `https://chat.google.com/*` `https://mail.google.com/chat/*` `https://muse.ai/*` `https://www.muse.ai/*` — Ctrl+Enter送信の組み込み
+- `https://x.com/*` — 投稿アカウントの選択。認証情報はX自身の通信からメモリ上で借りるだけで、保存も外部送信もしません
 
 - `declarativeNetRequest` — 広告配信ドメインへのリクエストをブロックします。ルールは `rules/adblock.json` にあります。
 - `activeTab`・`scripting`・`webNavigation` — DSHで共有するときだけ選んだ文書を操作し、ページ遷移を検知して共有を終了

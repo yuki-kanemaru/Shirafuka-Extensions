@@ -11,6 +11,7 @@
     pixivDirectJump: true,
     momongaAdHide: true,
     momongaReader: true,
+    xPostAccount: true,
     mtgListen: false
   });
 
@@ -23,6 +24,7 @@
       pixivDirectJump: source.pixivDirectJump !== false,
       momongaAdHide: source.momongaAdHide !== false,
       momongaReader: source.momongaReader !== false,
+      xPostAccount: source.xPostAccount !== false,
       mtgListen: source.mtgListen === true
     };
   }

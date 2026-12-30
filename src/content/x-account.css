@@ -1,0 +1,246 @@
+.shirafuka-x-account {
+  --sx-bg: #fff;
+  --sx-fg: #0f1419;
+  --sx-sub: #536471;
+  --sx-line: #cfd9de;
+  --sx-hover: rgba(15, 20, 25, 0.08);
+  --sx-accent: #1d9bf0;
+  color: var(--sx-fg);
+  font-family: system-ui, "Yu Gothic UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.shirafuka-x-account[data-theme="dark"] {
+  --sx-bg: #000;
+  --sx-fg: #e7e9ea;
+  --sx-sub: #8b98a5;
+  --sx-line: #38444d;
+  --sx-hover: rgba(231, 233, 234, 0.12);
+}
+
+.shirafuka-x-account button {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.shirafuka-x-account button:focus-visible {
+  outline: 2px solid var(--sx-accent);
+  outline-offset: 1px;
+}
+
+.shirafuka-x-account img,
+.shirafuka-x-account .sx-blank {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sx-line);
+  object-fit: cover;
+}
+
+/* 投稿欄の左にあるXのアイコンへ、同じ大きさで重ねる。レイアウトには影響しない。 */
+.shirafuka-x-account.sx-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.shirafuka-x-account .sx-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.shirafuka-x-account .sx-open:hover {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.shirafuka-x-account .sx-open img,
+.shirafuka-x-account .sx-open .sx-blank {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.shirafuka-x-account[data-selected="true"] .sx-open {
+  box-shadow: 0 0 0 2px var(--sx-bg), 0 0 0 4px var(--sx-accent);
+}
+
+/* 押せることを示す小さな印 */
+.shirafuka-x-account .sx-open::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid var(--sx-bg);
+  border-radius: 50%;
+  background: var(--sx-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+
+/* 読み上げ用。選択中のIDはツールチップでも確認できる。 */
+.shirafuka-x-account .sx-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shirafuka-x-account .sx-clear {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--sx-fg);
+  color: var(--sx-bg);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  opacity: 0;
+}
+
+.shirafuka-x-account.sx-bar:hover .sx-clear,
+.shirafuka-x-account .sx-clear:focus-visible {
+  opacity: 1;
+}
+
+.shirafuka-x-account .sx-name,
+.shirafuka-x-account .sx-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shirafuka-x-account [hidden] {
+  display: none !important;
+}
+
+.shirafuka-x-account .sx-menu {
+  position: fixed;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--sx-line);
+  border-radius: 12px;
+  background: var(--sx-bg);
+  color: var(--sx-fg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
+
+.shirafuka-x-account .sx-menu {
+  inset: auto;
+  width: 280px;
+  max-height: 320px;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.shirafuka-x-account .sx-menu:not(:popover-open),
+.shirafuka-x-account.sx-notice:not(:popover-open) {
+  display: none;
+}
+
+.shirafuka-x-account .sx-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.shirafuka-x-account .sx-option[aria-selected="true"] {
+  background: var(--sx-hover);
+}
+
+.shirafuka-x-account .sx-option img,
+.shirafuka-x-account .sx-option .sx-blank {
+  width: 32px;
+  height: 32px;
+}
+
+.shirafuka-x-account .sx-names {
+  min-width: 0;
+  flex: 1;
+}
+
+.shirafuka-x-account .sx-name {
+  font-weight: 700;
+}
+
+.shirafuka-x-account .sx-sub {
+  color: var(--sx-sub);
+}
+
+.shirafuka-x-account .sx-message {
+  margin: 0;
+  padding: 8px;
+}
+
+/* Xの「ポストを削除しました」などのトーストに合わせる。 */
+.shirafuka-x-account.sx-notice {
+  position: fixed;
+  inset: auto auto 32px 50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(600px, calc(100vw - 32px));
+  margin: 0;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--sx-accent);
+  color: #fff;
+  font-family: TwitterChirp, system-ui, "Yu Gothic UI", sans-serif;
+  font-size: 15px;
+  line-height: 20px;
+  transform: translateX(-50%);
+}
+
+.shirafuka-x-account.sx-notice:popover-open {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.shirafuka-x-account.sx-notice p {
+  margin: 0;
+}
+
+.shirafuka-x-account .sx-actions {
+  display: flex;
+  flex: none;
+  gap: 16px;
+}
+
+.shirafuka-x-account .sx-actions a,
+.shirafuka-x-account .sx-actions button {
+  padding: 0;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shirafuka-x-account .sx-actions a:hover,
+.shirafuka-x-account .sx-actions button:hover {
+  text-decoration: underline;
+}
+
+.shirafuka-x-account .sx-retry {
+  padding: 0;
+  color: var(--sx-accent);
+  font-weight: 700;
+}

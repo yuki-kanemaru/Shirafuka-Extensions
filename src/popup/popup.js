@@ -16,6 +16,7 @@ const featureCtrlEnter = $("#feature-ctrl-enter");
 const featurePixivJump = $("#feature-pixiv-jump");
 const featureMomongaAd = $("#feature-momonga-ad");
 const featureMomongaReader = $("#feature-momonga-reader");
+const featureXAccount = $("#feature-x-account");
 const featureMtgListen = $("#feature-mtg-listen");
 
 let features = null;
@@ -28,6 +29,7 @@ const isCalendarTab = (tab) => Boolean(tab?.url?.startsWith("https://calendar.go
 const isBookwalkerListTab = (tab) => Boolean(tab?.url && /^https:\/\/bookwalker\.jp\/series\/[^/]+\/list\//.test(tab.url));
 const isChatTab = (tab) => Boolean(tab?.url && CHAT_SITE_PATTERN.test(tab.url));
 const isMomongaTab = (tab) => Boolean(tab?.url?.startsWith("https://momon-ga.com/"));
+const isXTab = (tab) => Boolean(tab?.url?.startsWith("https://x.com/"));
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -124,6 +126,7 @@ function renderFeatures() {
   featurePixivJump.checked = features.pixivDirectJump;
   featureMomongaAd.checked = features.momongaAdHide;
   featureMomongaReader.checked = features.momongaReader;
+  featureXAccount.checked = features.xPostAccount;
   featureMtgListen.checked = features.mtgListen;
 }
 
@@ -150,6 +153,12 @@ function renderHint() {
     notes.push(features.momongaReader ? "右下の「横読みで読む」から横読みビューアを開けます。" : "横読みビューアは無効です。上のスイッチで有効にしてください。");
     notes.push(features.momongaAdHide ? "広告は自動で非表示になります。" : "広告非表示は無効です。");
     hint.textContent = notes.join(" ");
+    return;
+  }
+  if (isXTab(activeTab)) {
+    hint.textContent = features.xPostAccount
+      ? "投稿欄の先頭で「/」を打つか、欄の左のアイコンを押すと投稿アカウントを選べます。"
+      : "投稿アカウントの選択は無効です。上のスイッチで有効にしてください。";
     return;
   }
   hint.textContent = "Googleカレンダー・BookWalkerの作品一覧・対応チャットを開くと操作できます。";
@@ -225,13 +234,14 @@ featureCtrlEnter.addEventListener("change", () => { void updateFeature("ctrlEnte
 featurePixivJump.addEventListener("change", () => { void updateFeature("pixivDirectJump", featurePixivJump.checked); });
 featureMomongaAd.addEventListener("change", () => { void updateFeature("momongaAdHide", featureMomongaAd.checked); });
 featureMomongaReader.addEventListener("change", () => { void updateFeature("momongaReader", featureMomongaReader.checked); });
+featureXAccount.addEventListener("change", () => { void updateFeature("xPostAccount", featureXAccount.checked); });
 featureMtgListen.addEventListener("change", () => { void updateFeature("mtgListen", featureMtgListen.checked); });
 
 async function init() {
   try {
     features = await loadFeatures();
   } catch {
-    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, mtgListen: false };
+    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, xPostAccount: true, mtgListen: false };
   }
   await render();
 }

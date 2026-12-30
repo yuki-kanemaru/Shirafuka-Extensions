@@ -5,7 +5,7 @@ import { access, readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 
 test("通常のウェブサイト全体へのアクセスは任意権限として宣言する", () => {
-  assert.equal(manifest.version, "1.7.0");
+  assert.equal(manifest.version, "1.8.0");
   assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest", "tabCapture", "offscreen"]);
   assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"]);
   assert.deepEqual(manifest.host_permissions, [
@@ -95,6 +95,8 @@ test("Manifestが参照するファイルはすべて存在する", async () => 
 
 test("Content Scriptは共通スクリプトを先に読み込む", () => {
   for (const script of manifest.content_scripts) {
+    // MAIN worldではChrome APIを使えず、機能フラグは隔離側から受け取る。
+    if (script.world === "MAIN") continue;
     assert.equal(script.js[0], "src/content/shared.js");
   }
 });

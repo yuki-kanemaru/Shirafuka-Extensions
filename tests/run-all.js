@@ -8,6 +8,7 @@ import "./bookwalker.test.js";
 import "./momonga-adblock.test.js";
 import "./momonga-reader.test.js";
 import "./pixiv-jump.test.js";
+import "./x-account.test.js";
 import "./ctrl-enter.test.js";
 import "./tab-control.test.js";
 import "./bridge-connection.test.js";

@@ -1,6 +1,6 @@
 {
   "name": "shirafuka-extensions",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "description": "自作Chrome拡張（カレンダープリセット・BookWalker一括チェック・Ctrl+Enter送信・momon:GA広告非表示）の統合版",
@@ -10,8 +10,9 @@
     "test:bridge:page": "node tests/browser/bridge-page.mjs",
     "test:bridge:e2e": "node tests/browser/bridge-e2e.mjs",
     "test:bridge:tabs": "node tests/browser/bridge-e2e.mjs --tabs",
+    "test:x": "node tests/browser/x-account.mjs",
     "test:mtg": "node tests/browser/mtg-e2e.mjs",
-    "check": "node --check src/content/shared.js && node --check src/content/calendar-dom-adapter.js && node --check src/content/calendar.js && node --check src/content/bookwalker.js && node --check src/content/ctrl-enter-core.js && node --check src/content/ctrl-enter.js && node --check src/content/pixiv-jump.js && node --check src/content/momonga-adblock.js && node --check src/content/momonga-reader.js && node --check src/lib/messages.js && node --check src/lib/preset.js && node --check src/lib/features.js && node --check src/popup/popup.js && node --check src/popup/bridge-ui.js && node --check src/popup/bridge-ui-common.js && node --check src/popup/bridge-settings.js && node --check src/bridge/connection.js && node --check src/bridge/page-agent.js && node --check src/bridge/tab-control.js && node --check src/bridge/worker.js && node --check src/mtg/mtg-core.js && node --check src/mtg/mtg-worker.js && node --check src/mtg/offscreen.js && node --check src/mtg/pcm-worklet.js && node --check src/mtg/mic-permission.js && node --check src/popup/mtg-ui.js && node --check browser-relay/cli.js && node --check browser-relay/relay.js && node --check browser-relay/mtg.js && node --check browser-relay/transcribe.js"
+    "check": "node --check src/content/shared.js && node --check src/content/calendar-dom-adapter.js && node --check src/content/calendar.js && node --check src/content/bookwalker.js && node --check src/content/ctrl-enter-core.js && node --check src/content/ctrl-enter.js && node --check src/content/pixiv-jump.js && node --check src/content/momonga-adblock.js && node --check src/content/momonga-reader.js && node --check src/content/x-account-core.js && node --check src/content/x-account-net.js && node --check src/content/x-account-page.js && node --check src/content/x-account.js && node --check src/lib/messages.js && node --check src/lib/preset.js && node --check src/lib/features.js && node --check src/popup/popup.js && node --check src/popup/bridge-ui.js && node --check src/popup/bridge-ui-common.js && node --check src/popup/bridge-settings.js && node --check src/bridge/connection.js && node --check src/bridge/page-agent.js && node --check src/bridge/tab-control.js && node --check src/bridge/worker.js && node --check src/mtg/mtg-core.js && node --check src/mtg/mtg-worker.js && node --check src/mtg/offscreen.js && node --check src/mtg/pcm-worklet.js && node --check src/mtg/mic-permission.js && node --check src/popup/mtg-ui.js && node --check browser-relay/cli.js && node --check browser-relay/relay.js && node --check browser-relay/mtg.js && node --check browser-relay/transcribe.js"
   },
   "engines": {
     "node": ">=20"
