@@ -14,8 +14,6 @@
 
 上記7機能はポップアップのスイッチで個別に無効化できます。
 
-- **DSHブラウザ共有** — 明示的に共有したページをDSHから読み取り・スクロール。Tailscaleでつながった端末のブラウザも、名前を指定して切り替えられます。利用には[中継とDSH用バンドルの導入](docs/browser-bridge-setup.md)が必要です。
-
 ## インストール
 
 1. `chrome://extensions/`（Vivaldiは `vivaldi://extensions/`）を開く
@@ -104,12 +102,12 @@ Xのアカウントメニューに追加済みの全アカウントのブック�
 
 ### MTGを聞かせる（試作・既定OFF）
 
-オンラインMTGを受けているタブの音声（相手側 = `other`）と自分のマイク（`self`）を別々に録音し、約25秒ごとの WAV チャンクとして自宅PCの browser-relay へ保存します。将来 Muse（千咲）が直近の議論を踏まえて答えるための土台で、現段階では保存までです（文字起こし・取得APIは未実装）。
+オンラインMTGを受けているタブの音声（相手側 = `other`）と自分のマイク（`self`）を別々に録音し、約25秒ごとの WAV チャンクとして自宅PCの browser-relay へ保存します。将来 Muse（千咲）が直近の議論を踏まえて答えるための土台で、中継は受信した音声を順次文字起こしし（設定した場合）、直近の発話は `mtg-latest` や DSH の `mtg_latest` で取得できます。
 
 > ⚠️ **録音してよいMTGか必ず確認してください。** 参加者への告知・同意、社内規程、録音禁止の会議ではないかを確認してから開始してください。
 
 1. ポップアップの「機能」で「MTGを聞かせる（試作）」をオンにする
-2. browser-relay とペアリング済みであること。中継側で端末にMTG用途を許可する（`node cli.js scopes --device-id <ID> --scopes bridge,mtg`）
+2. browser-relay とペアリング済みであること（[導入手順](docs/browser-bridge-setup.md)。ポップアップの「MTG録音の接続設定を開く」から行います）。中継側で端末にMTG用途を許可する（`node cli.js scopes --device-id <ID> --scopes bridge,mtg`）
 3. 自分の声も録る場合は、ポップアップの「マイクを許可する（別タブ）」から一度だけ許可する（許可しなければ相手側だけ録音）
 4. MTGのタブを前面にして拡張アイコン → 「このタブのMTGを聞かせる」。状態欄に経過時間・送信数・対象タブ名が出ます
 5. 「録音を停止」、またはタブを閉じる・別ページへ移動すると終了します。自動開始・ブラウザー再起動後の自動再開はしません
@@ -152,9 +150,12 @@ src/
     features.js               機能フラグ（ポップアップ側）
     messages.js               メッセージ種別（`presets:` 名前空間）
     preset.js                 プリセットの判定ロジック
-  popup/                      統合ポップアップ
+  bridge/                     service worker の入口と、中継とのペアリング
+  popup/                      統合ポップアップと接続設定
   icons/                      アイコンと生成スクリプト
 tests/                        自動テスト
+browser-relay/                MTG録音の保存・文字起こしをする中継
+dsh-browser-bundle/           DSHから mtg_latest を使うためのMCPバンドル
 docs/feasibility.md           統合時の調査メモ
 ```
 
@@ -165,10 +166,7 @@ npm test                      # 単体テスト
 npm run check                 # 構文チェック
 npm run test:browser          # 実際のChromiumで既存機能を確認
 npm --prefix browser-relay ci --ignore-scripts
-npm --prefix browser-relay test   # 中継の認証、失効、MCP接続
-npm run test:bridge:page      # 実Chromiumで共有文書上の限定操作を確認
-npm run test:bridge:e2e       # 新しいChromiumの一時プロファイル2つで手動共有を確認
-npm run test:bridge:tabs      # 自動タブ選択・新規作成・権限オフを確認
+npm --prefix browser-relay test   # 中継の認証、失効、MTG保存・文字起こし、MCP接続
 npm run test:x                # 模擬のx.comで投稿アカウントの選択を確認（実際のXへは通信しない）
 npm run test:x:follow         # 模擬のx.comで別アカウントフォローを確認（実際のXへは通信しない）
 npm run test:x:new            # 新しいUIのx.comを模して、上の2機能を確認（実際のXへは通信しない）
@@ -176,7 +174,7 @@ npm run test:x:bookmarks      # 模擬のx.comでブックマークまとめを�
 npm run test:mtg              # 実Chromiumで MTG録音の開始→チャンク保存→停止→タブクローズ終了を確認
 ```
 
-ブラウザテストは Playwright を使います。このリポジトリの依存には含めていないため、`PLAYWRIGHT_MODULE_PATH` で導入先を指定するか、既定の探索先（`%USERPROFILE%\Documents\Program\codex-web-debug-tools`）に Playwright がある状態で実行してください。Chromiumは `CHROMIUM_PATH` で明示できます。共有の通しテストは `Extensions.triggerAction` 対応の新しいChromiumと、一時証明書を作るOpenSSL（`OPENSSL_PATH` で指定可）が必要です。テスト用のHTTPS/WSS中継と一時ブラウザだけを使い、実際のTailscale設定や既存プロファイルは変更しません。
+ブラウザテストは Playwright を使います。このリポジトリの依存には含めていないため、`PLAYWRIGHT_MODULE_PATH` で導入先を指定するか、既定の探索先（`%USERPROFILE%\Documents\Program\codex-web-debug-tools`）に Playwright がある状態で実行してください。Chromiumは `CHROMIUM_PATH` で明示できます。MTGの通しテストは `Extensions.triggerAction` 対応の新しいChromiumが必要です。一時中継と一時ブラウザだけを使い、実際のTailscale設定や既存プロファイルは変更しません。
 
 > `npm test` は `node --test` ではなく `node tests/run-all.js` を使っています。DSHのサンドボックス下では `node --test` がテストファイルごとに子プロセスを起動できず `EPERM` になるためです。
 
@@ -196,15 +194,15 @@ pwsh -NoProfile -File src/icons/generate-icons.ps1
 - `https://x.com/*` — 投稿アカウントの選択、別アカウントフォロー、ブックマークの読み取りと削除。認証情報はX自身の通信からメモリ上で借りるだけで、保存も外部送信もしません
 
 - `declarativeNetRequest` — 広告配信ドメインへのリクエストをブロックします。ルールは `rules/adblock.json` にあります。
-- `activeTab`・`scripting`・`webNavigation` — DSHで共有するときだけ選んだ文書を操作し、ページ遷移を検知して共有を終了
-- `http://127.0.0.1/*` と `https://*.ts.net/*`（任意） — 設定時に許可した中継へ接続。
-- HTTP/HTTPSの全サイト（任意） — 「DSHから新規・既存タブを使う」をオンにする場合だけ要求します。オフでも手動共有が使えます。`debugger` 権限は使いません。
+- `activeTab` — ポップアップを開いたタブの確認と、そのタブの音声の取得（`tabCapture`）
+- `webNavigation` — 録音中のタブが別のページへ移ったら録音を終了
+- `http://127.0.0.1/*` と `https://*.ts.net/*`（任意） — 接続設定で許可した中継へ接続。
 - `tabCapture` — 「MTGを聞かせる（試作）」で、本人が開始ボタンを押したアクティブなタブの音声だけを取得します。
 - `offscreen` — 録音（`USER_MEDIA`）とタブ音声の再生戻し（`AUDIO_PLAYBACK`）を行う非表示の文書を、録音中だけ作ります。
 - マイク（ブラウザーのサイト許可） — 自分の声を録る場合だけ、拡張機能のページで本人が許可します。
 
-既存3機能は外部への送信や追加の認証を行いません。DSHブラウザ共有は、本人が共有したページの読み取り結果を中継してDSHへ渡します。結果はDSHの会話履歴や利用モデルに渡り得るので、機密情報が表示されたページは共有しないでください。
-MTG録音は、本人が開始したときだけ音声を自分の中継（既定はこのPCのループバック）へ送り、中継のローカルフォルダーに保存します。外部サービスへは送りません。
+カレンダープリセット・BookWalker 一括チェック・Ctrl+Enter送信は外部への送信や追加の認証を行いません。
+MTG録音は、本人が開始したときだけ音声を自分の中継（既定はこのPCのループバック）へ送り、中継のローカルフォルダーに保存します。外部サービスへは送りません。DSHの `mtg_latest` で取得した文字起こしは、DSHの会話履歴や利用モデルに渡ります。
 
 ## 元にした拡張機能
 

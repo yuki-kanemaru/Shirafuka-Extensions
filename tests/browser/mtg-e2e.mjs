@@ -134,11 +134,13 @@ try {
   const { code } = await issued.json();
   const settings = await context.newPage();
   await settings.goto(`chrome-extension://${id}/src/popup/bridge-settings.html`);
-  await settings.locator('#bridge-status').filter({ hasText: /^未接続$/ }).waitFor();
-  await settings.locator('#bridge-enable-on-pair').uncheck();
+  await settings.locator('#bridge-status').filter({ hasText: /^未ペアリング$/ }).waitFor();
   await settings.locator('#bridge-code').fill(code);
   await settings.locator('#bridge-pair').click();
   await until(async () => (await (await fetch(`${admin}/admin/devices`, { headers: { Authorization: `Bearer ${token}` } })).json()).devices.length === 1, 'ペアリングが完了しません。');
+  await settings.locator('#bridge-status').filter({ hasText: /^ペアリング済み：.*（MTG通し確認）$/ }).waitFor();
+  await settings.locator('#bridge-reachability').filter({ hasText: '中継に到達できます。' }).waitFor();
+  if (process.env.MTG_E2E_SHOT) await settings.screenshot({ path: process.env.MTG_E2E_SHOT, fullPage: true });
 
   // 2) 機能フラグを有効化し、拡張オリジンへマイクを許可する（実機ではマイク許可ページのボタンで行う操作）。
   await settings.evaluate(async () => {

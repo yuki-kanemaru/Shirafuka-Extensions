@@ -4,9 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import WebSocket from 'ws';
 import { startRelay } from './relay.js';
 import { encodeWav, floatToInt16 } from '../src/mtg/mtg-core.js';
 
@@ -119,30 +117,20 @@ test('mtg スコープの端末だけが開始でき、チャンクを話者別�
   assert.equal(saved.includes(session.uploadToken) || saved.includes(device.token), false);
 });
 
-test('用途スコープを分離する：bridge のみの端末は音声を送れず、mtg のみの端末はページ共有に入れない', { timeout: 15000 }, async t => {
+test('用途スコープを分離する：bridge のみの端末は音声を送れず、スコープの取り消しと端末削除で終了する', { timeout: 15000 }, async t => {
   const { relay } = await setup(t);
-  const bridgeOnly = await pairDevice(relay, '共有専用');
+  const bridgeOnly = await pairDevice(relay, '録音なし');
   const mtgOnly = await pairDevice(relay, '録音専用', ['mtg']);
   const listed = await (await admin(relay, '/admin/devices')).json();
-  assert.equal('scopes' in listed.devices.find(d => d.label === '共有専用'), false, '既存形式の端末は一覧の形式を変えない');
+  assert.equal('scopes' in listed.devices.find(d => d.label === '録音なし'), false, '既存形式の端末は一覧の形式を変えない');
 
   const denied = await start(relay, bridgeOnly);
   assert.equal(denied.status, 403);
   assert.deepEqual(await denied.json(), { error: 'scope_denied' });
 
-  const ws = new WebSocket(`ws://127.0.0.1:${relay.browserPort}/bridge`, { origin });
-  await once(ws, 'open');
-  ws.send(JSON.stringify({ type: 'auth', deviceId: mtgOnly.deviceId, token: mtgOnly.token }));
-  const [code] = await once(ws, 'close');
-  assert.equal(code, 4403);
-
-  // mtg セッションの uploadToken を /bridge の auth に使っても通らない。
   const session = await (await start(relay, mtgOnly)).json();
-  const ws2 = new WebSocket(`ws://127.0.0.1:${relay.browserPort}/bridge`, { origin });
-  await once(ws2, 'open');
-  ws2.send(JSON.stringify({ type: 'auth', deviceId: mtgOnly.deviceId, token: session.uploadToken }));
-  assert.equal((await once(ws2, 'close'))[0], 4403);
-
+  // セッションの uploadToken は端末の資格情報の代わりにならない。
+  assert.equal((await start(relay, { deviceId: mtgOnly.deviceId, token: session.uploadToken })).status, 403);
   // スコープを外すと進行中のMTGセッションは終了する。
   const changed = await admin(relay, `/admin/devices/${mtgOnly.deviceId}/scopes`, 'PUT', { scopes: ['bridge'] });
   assert.deepEqual(await changed.json(), { deviceId: mtgOnly.deviceId, label: '録音専用', extensionId, scopes: ['bridge'] });

@@ -151,6 +151,10 @@ function renderConfirm(post) {
   box.append(cancel, ...post.owners.map(({ userId }) => {
     const accept = el("button", "danger", several ? `${nameOf(userId)} から削除` : "削除する");
     accept.addEventListener("click", () => {
+      if (busy) {
+        box.querySelector("p").textContent = "読み込み中です。終わってから、もう一度押してください。";
+        return;
+      }
       box.querySelectorAll("button").forEach((button) => { button.disabled = true; });
       void removeBookmark(post.id, userId).then((removed) => {
         if (!removed) box.remove();
@@ -161,10 +165,18 @@ function renderConfirm(post) {
   return box;
 }
 
+// 下端に近づいたら続きを出す。
+const bottomObserver = new IntersectionObserver((entries) => {
+  if (entries.at(-1).isIntersecting && shown < rows.length) showMore();
+}, { rootMargin: "800px" });
+
 function showMore() {
   const next = rows.slice(shown, shown + PAGE_SIZE);
   shown += next.length;
   $("#list").append(...next.map(renderPost));
+  // 下端が見えたままだと次の通知が来ないため、監視し直す。
+  bottomObserver.unobserve($("#sentinel"));
+  bottomObserver.observe($("#sentinel"));
 }
 
 function currentRows() {
@@ -181,7 +193,24 @@ function renderCount() {
   $("#count").textContent = total === rows.length ? `${total}件` : `${total}件中 ${rows.length}件`;
 }
 
+// 更新後の描き直しでは、読んでいた位置・表示済みの件数・開いている削除の確認を保つ。
+function renderInPlace() {
+  const count = shown;
+  const opened = $(".confirm")?.closest(".post").dataset.id;
+  const headerBottom = $("header").getBoundingClientRect().bottom;
+  const anchor = scrollY > 0
+    ? [...document.querySelectorAll(".post")].find((card) => card.getBoundingClientRect().bottom > headerBottom) : null;
+  const top = anchor?.getBoundingClientRect().top;
+  render();
+  while (shown < Math.min(count, rows.length)) showMore();
+  const find = (id) => $(`.post[data-id="${id}"]`);
+  if (opened) find(opened)?.querySelector(".remove").click();
+  const moved = anchor && find(anchor.dataset.id);
+  if (moved) scrollBy(0, moved.getBoundingClientRect().top - top);
+}
+
 function render() {
+  clearTimeout(searchTimer);
   rows = currentRows();
   shown = 0;
   $("#list").replaceChildren();
@@ -269,7 +298,7 @@ function sync(full = false) {
     }
   }).finally(() => {
     renderAccounts();
-    render();
+    renderInPlace();
   });
 }
 
@@ -343,11 +372,6 @@ $("#query").addEventListener("input", () => {
   searchTimer = setTimeout(render, 150);
 });
 for (const id of ["#account", "#media", "#order"]) $(id).addEventListener("change", render);
-new IntersectionObserver((entries) => {
-  if (entries.some((entry) => entry.isIntersecting) && shown < rows.length) {
-    showMore();
-  }
-}, { rootMargin: "800px" }).observe($("#sentinel"));
 
 records = new Map((await loadRecords()).map((record) => [record.userId, record]));
 renderAccounts();

@@ -10,18 +10,3 @@ export async function send(action, args = {}) {
   if (!response?.ok) throw new Error(response?.error ?? "拡張機能から応答がありません。");
   return response.value;
 }
-
-export function describeTabControl(state) {
-  if (!state) return "現在の設定を確認できません。";
-  if (!state.paired) return "OFF：設定を変更するには、先に接続先とペアリングしてください。";
-  if (typeof state.tabControlEnabled !== "boolean" || !state.pairingId) return "現在の設定を確認できません。";
-  const target = `${visible(state.endpoint)}${state.label ? `（${visible(state.label)}）` : ""}`;
-  const availability = state.tabControlEnabled && state.tabControlAvailable === false ? "（現在は利用できません）" : "";
-  return `${state.tabControlEnabled ? "ON" : "OFF"}${availability}：${target}`;
-}
-
-export function describeConnection(state) {
-  if (state.connectionPhase === "disconnected") return state.connectionNotice || "未接続";
-  const status = state.connectionPhase === "ready" ? "接続中" : "接続処理中";
-  return `${status}：${state.endpoint}${state.label ? `（${visible(state.label)}）` : ""}`;
-}

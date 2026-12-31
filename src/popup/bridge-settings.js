@@ -1,33 +1,50 @@
-import { getEndpoint } from "../bridge/connection.js";
-import { bridgeElement as $, describeConnection, describeTabControl, send } from "./bridge-ui-common.js";
+import { getEndpoint, relayReachable } from "../bridge/connection.js";
+import { bridgeElement as $, send, visible } from "./bridge-ui-common.js";
 
 const endpointInput = $("endpoint");
 const codeInput = $("code");
-const tabControl = $("tab-control");
-const tabOrigins = ["http://*/*", "https://*/*"];
 let state = null;
 let confirmed = false;
 let busy = false;
 let refreshRequest = null;
+let reachability = "";
+let checkRevision = 0;
+
+function describeState() {
+  if (!confirmed) return "現在の状態を確認できません。";
+  if (!state.paired) return "未ペアリング";
+  return `ペアリング済み：${state.endpoint}${state.label ? `（${visible(state.label)}）` : ""}`;
+}
 
 function render() {
   let origin = "";
-  try { origin = getEndpoint(endpointInput.value).origin; } catch { /* 無効な入力では接続しない。 */ }
-  const ready = state?.connectionPhase === "ready";
-  const connecting = state?.connectionPhase === "connecting" || state?.connectionPhase === "auth";
+  try { origin = getEndpoint(endpointInput.value).origin; } catch { /* 無効な入力ではペアリングしない。 */ }
   const busyHere = busy || Boolean(state?.managing);
-  const hasShare = Boolean(state?.activeShare);
-  $("status").textContent = confirmed ? describeConnection(state) : "現在の接続状態を確認できません。";
-  $("sharing").textContent = confirmed && hasShare ? "共有が進行中です。切断すると共有も止まります。" : "";
-  endpointInput.disabled = busyHere || hasShare;
-  codeInput.disabled = busyHere || hasShare;
-  $("pair").disabled = !confirmed || busyHere || hasShare || !origin || !codeInput.value.trim();
-  $("connect").disabled = !confirmed || busyHere || !state.paired || origin !== state.endpoint || ready || connecting;
-  $("disconnect").disabled = busyHere || (confirmed && !ready && !connecting);
+  $("status").textContent = describeState();
+  $("reachability").textContent = confirmed && state.paired ? reachability : "";
+  endpointInput.disabled = busyHere;
+  codeInput.disabled = busyHere;
+  $("pair").disabled = !confirmed || busyHere || !origin || !codeInput.value.trim();
+  $("check").disabled = !confirmed || busyHere || !state.paired;
   $("forget").disabled = !confirmed || busyHere || !state.paired;
-  tabControl.checked = state?.tabControlEnabled === true;
-  tabControl.disabled = !confirmed || busyHere || !state?.paired || !state.pairingId || typeof state.tabControlEnabled !== "boolean";
-  $("tab-control-status").textContent = describeTabControl(confirmed ? state : null);
+}
+
+// ペアリング先の中継が応答するかを調べる。鍵やコードは送らない。
+async function checkRelay() {
+  const revision = ++checkRevision;
+  if (!state?.paired) return;
+  const endpoint = getEndpoint(state.endpoint);
+  let text;
+  if (!await chrome.permissions.contains({ origins: [endpoint.permission] })) {
+    text = "接続先のアクセス権限がありません。「状態を確認」を押して許可してください。";
+  } else {
+    reachability = "中継を確認中…";
+    render();
+    text = await relayReachable(endpoint) ? "中継に到達できます。" : "中継に到達できません。中継の起動と接続先を確認してください。";
+  }
+  if (revision !== checkRevision) return;
+  reachability = text;
+  render();
 }
 
 function refresh() {
@@ -43,23 +60,24 @@ function refresh() {
   return refreshRequest;
 }
 
-async function run(callback, feedbackName = "feedback") {
+async function run(callback) {
   if (busy) return;
   busy = true;
   // 前回の操作のメッセージが、別の操作の結果に見えないようにする。
   $("feedback").textContent = "";
-  $("tab-control-feedback").textContent = "";
+  reachability = "";
   render();
   try {
     await callback();
   } catch (error) {
-    $(feedbackName).textContent = error.message;
+    $("feedback").textContent = error.message;
   } finally {
     // 古い問い合わせと競合していたら、その完了後に最新の状態を取り直す。
     if (refreshRequest) await refreshRequest;
     await refresh();
     busy = false;
     render();
+    void checkRelay();
   }
 }
 
@@ -76,46 +94,25 @@ $("pair-form").addEventListener("submit", (event) => {
   const endpoint = getEndpoint(endpointInput.value);
   const code = codeInput.value;
   void run(async () => {
-    const autoTabs = $("enable-on-pair").checked;
-    const allowed = await chrome.permissions.request({ origins: autoTabs ? tabOrigins : [endpoint.permission] });
-    if (!allowed && !await chrome.permissions.contains({ origins: [endpoint.permission] })) {
-      throw new Error("接続に必要な権限がありません。ペアリングは実行していません。");
-    }
-    codeInput.value = "";
-    await send("pair", { endpoint: endpoint.origin, code, autoTabs: autoTabs && allowed });
-  });
-});
-$("connect").addEventListener("click", (event) => {
-  if (!event.isTrusted || $("connect").disabled) return;
-  const endpoint = getEndpoint(endpointInput.value);
-  void run(async () => {
     await requestPermission(endpoint);
-    await send("connect", { endpoint: endpoint.origin });
+    codeInput.value = "";
+    await send("pair", { endpoint: endpoint.origin, code });
   });
 });
-for (const action of ["disconnect", "forget"]) {
-  $(action).addEventListener("click", (event) => {
-    if (event.isTrusted && !$(action).disabled) void run(() => send(action));
-  });
-}
-tabControl.addEventListener("click", (event) => {
-  if (!event.isTrusted || tabControl.disabled) {
-    event.preventDefault();
-    return;
-  }
-  const enabled = tabControl.checked;
-  const { pairingId } = state;
+$("check").addEventListener("click", (event) => {
+  if (!event.isTrusted || $("check").disabled) return;
+  const endpoint = getEndpoint(state.endpoint);
+  void run(() => requestPermission(endpoint));
+});
+$("forget").addEventListener("click", (event) => {
+  if (!event.isTrusted || $("forget").disabled) return;
   void run(async () => {
-    // 信頼済みのクリック中に、両方の権限を一度のダイアログで求める。
-    if (enabled && !await chrome.permissions.request({ origins: tabOrigins })) {
-      throw new Error("サイトへのアクセスが許可されなかったため、タブ利用を有効にしませんでした。");
-    }
-    // OFFはアクセス許可を削除せず、ペアリングの設定をすぐに変更する。
-    await send("set-tab-control", { enabled, pairingId });
-  }, "tab-control-feedback");
+    await send("forget");
+    $("feedback").textContent = "このブラウザのペアリングを削除しました。";
+  });
 });
 endpointInput.addEventListener("input", render);
 codeInput.addEventListener("input", render);
 window.addEventListener("focus", () => { void refresh(); });
-void refresh();
+void refresh().then(checkRelay);
 setInterval(() => { if (!document.hidden) void refresh(); }, 1_000);

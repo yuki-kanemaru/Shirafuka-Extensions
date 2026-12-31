@@ -1,4 +1,4 @@
-// MTG録音（段階1）の service worker 側。既存のページ共有（src/bridge/worker.js）とは独立した状態で動く。
+// MTG録音（段階1）の service worker 側。中継とのペアリング（src/bridge/worker.js）とは独立した状態で動く。
 // 状態は chrome.storage.session に置き、SW が休止しても offscreen の録音と整合を取れるようにする。
 // 自動開始・再起動後の自動再開はしない（offscreen が無ければ状態を消すだけ）。
 import { loadFeatures } from "../lib/features.js";
@@ -36,7 +36,7 @@ async function closeOffscreen() {
   if (await hasOffscreen()) await chrome.offscreen.closeDocument().catch(() => {});
 }
 function updateBadge(recording) {
-  // ページ共有のバッジ（ON / !）を上書きしないよう、録音中はタイトルで示す。
+  // 録音中はツールバーのタイトルで示す。
   void chrome.action.setTitle({ title: recording ? "Shirafuka Extensions（MTG録音中）" : "Shirafuka Extensions" }).catch(() => {});
 }
 
@@ -91,7 +91,7 @@ async function start({ tabId }) {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab?.active || tab.incognito || !/^https?:/.test(tab.url ?? tab.pendingUrl ?? "https:")) throw new MtgError("通常サイトのアクティブなタブで開始してください。");
     const pairing = await readPairing();
-    if (!pairing) throw new MtgError("中継とペアリングされていません。ブラウザ共有の接続設定から先にペアリングしてください。");
+    if (!pairing) throw new MtgError("中継とペアリングされていません。MTG録音の接続設定から先にペアリングしてください。");
     const session = await startSession(pairing);
     const state = {
       phase: "starting", tabId, tabTitle: (tab.title ?? "").slice(0, 200), origin: pairing.origin,

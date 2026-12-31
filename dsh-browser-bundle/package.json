@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "DSHから明示的に共有したブラウザのページを操作する",
+  "description": "Shirafuka Extensions のMTG録音の文字起こしをDSHから取得する",
   "engines": { "dsh": ">=0.2.2-rc.5" },
   "exports": { "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
   "files": ["cordis.patch.yml", "locale/*.json", "icon.svg"],

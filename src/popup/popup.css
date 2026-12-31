@@ -41,10 +41,7 @@ input { min-width: 0; flex: 1; padding: 8px; background: transparent; color: inh
 .bridge-settings-page h1 { margin-bottom: 12px; }
 #bridge-pair-form { margin-top: 16px; }
 #bridge-pair-form input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
-#bridge-approval { padding: 8px; border: 2px solid #af6e20; border-radius: 6px; }
-#bridge-approval h3 { margin: 8px 0 3px; font-size: 12px; }
 .bridge-data { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: isolate; }
-#bridge-approval .bridge-data { margin: 0; }
 #bridge-feedback:not(:empty) { margin-top: 8px; }
 @media (prefers-color-scheme: dark) {
   body { color: #e8eaed; background: #202124; }

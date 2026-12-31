@@ -1,5 +1,5 @@
 export const DEFAULT_ENDPOINT = "http://127.0.0.1:52863";
-export const MAX_MESSAGE_BYTES = 64 * 1024;
+const MAX_RESPONSE_BYTES = 64 * 1024;
 export class BridgeError extends Error {}
 
 export function getEndpoint(input) {
@@ -12,14 +12,10 @@ export function getEndpoint(input) {
   let url;
   try { url = new URL(source); } catch { throw new BridgeError("接続先URLが無効です。"); }
   if (url.port === "0") throw new BridgeError("接続先のポートが無効です。");
-  return {
-    origin: url.origin,
-    permission: `${url.protocol}//${url.hostname}/*`,
-    socketUrl: `${local ? "ws:" : "wss:"}//${url.host}/bridge`
-  };
+  return { origin: url.origin, permission: `${url.protocol}//${url.hostname}/*` };
 }
 
-// 既存の中継でも使える到達確認。ペアリングは実行せず、鍵やコードを送らない。
+// 中継の到達確認。ペアリングは実行せず、鍵やコードを送らない。
 export async function relayReachable(endpoint, fetcher = fetch) {
   try {
     const response = await fetcher(`${endpoint.origin}/pair`, {
@@ -65,7 +61,7 @@ export async function exchangePairing(endpoint, code, signal) {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_MESSAGE_BYTES) throw new BridgeError("応答上限");
+      if (bytes > MAX_RESPONSE_BYTES) throw new BridgeError("応答上限");
       json += decoder.decode(value, { stream: true });
     }
     const data = JSON.parse(json + decoder.decode());

@@ -78,6 +78,7 @@ try {
   let deleteMode = "ok"; // ok / refuse / lost
   let failAfter = Infinity;
   let wrongOwner = false;
+  let slow = 0;
   const names = { 1: "main_acc", 2: "sub_acc", 3: "empty_acc" };
   await context.route("https://pbs.twimg.com/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#9ab"/></svg>' }));
   await context.route("https://x.com/**", async (route) => {
@@ -94,6 +95,7 @@ try {
     if (url.pathname.endsWith("/BookmarkTimeline")) {
       const { cursor, count } = JSON.parse(url.searchParams.get("variables"));
       reads.push({ user, cursor: cursor ?? null });
+      if (slow) await new Promise((resolve) => { setTimeout(resolve, slow); });
       if (reads.length > failAfter) return json({ errors: [{ message: "Rate limit" }] }, 429);
       const from = Number(cursor ?? 0);
       const items = bookmarks[user].slice(from, from + count);
@@ -187,6 +189,30 @@ try {
   await updated();
   assert.deepEqual(reads.slice(before).filter(({ user }) => user !== "3"), [{ user: "1", cursor: null }, { user: "2", cursor: null }]);
   step("2回目からは新しい分だけを読む");
+
+  const reading = page.locator('.post[data-id="1070"]');
+  while (await reading.count() === 0) {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(100);
+  }
+  await reading.locator(".remove").click();
+  const position = (await reading.boundingBox()).y;
+  bookmarks[1].unshift(post(3001, 701, "読んでいる間に増えた投稿"));
+  slow = 400;
+  await page.locator("#sync").click();
+  await reading.getByRole("button", { name: "削除する" }).click();
+  await reading.locator(".confirm", { hasText: "読み込み中です" }).waitFor();
+  await updated();
+  await page.waitForFunction(() => document.querySelector("#count").textContent === "134件");
+  slow = 0;
+  assert.equal(deletes.length, 0);
+  assert.equal(await reading.locator(".confirm").count(), 1);
+  assert.ok(Math.abs((await reading.boundingBox()).y - position) < 3);
+  await reading.getByRole("button", { name: "やめる" }).click();
+  bookmarks[1].shift();
+  await page.locator("#sync").click();
+  await page.waitForFunction(() => document.querySelector("#count").textContent === "133件");
+  step("更新しても、読んでいた位置と開いている削除の確認を保つ");
 
   const target = page.locator('.post[data-id="1000"]');
   await target.locator(".remove").click();

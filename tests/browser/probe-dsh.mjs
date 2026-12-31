@@ -29,9 +29,9 @@ try {
     headers: { Authorization: authorization }, closeTimeoutMs: 1500
   }, { timeoutMs: 5000 });
   assert.ok(result.ok, result.ok ? '' : result.message);
-  assert.deepEqual([...result.toolNames].sort(), ['click_element', 'fill_draft', 'list_browsers', 'list_shared_pages', 'list_tabs', 'open_tab', 'read_page', 'scroll_page', 'use_tab']);
+  assert.deepEqual([...result.toolNames].sort(), ['mtg_latest']);
   assert.equal(result.closeError, undefined);
-  console.log(`DSH ${packageVersion} の同梱MCPクライアントで認証・接続・ツール9件の発見を確認しました。`);
+  console.log(`DSH ${packageVersion} の同梱MCPクライアントで認証・接続・mtg_latest の発見を確認しました。`);
 } finally {
   await relay.close();
 }

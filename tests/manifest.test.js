@@ -4,10 +4,10 @@ import { access, readFile } from "node:fs/promises";
 
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 
-test("通常のウェブサイト全体へのアクセスは任意権限として宣言する", () => {
-  assert.equal(manifest.version, "1.11.0");
-  assert.deepEqual(manifest.permissions, ["storage", "activeTab", "scripting", "webNavigation", "tabGroups", "declarativeNetRequest", "tabCapture", "offscreen"]);
-  assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*", "https://*.ts.net/*", "http://*/*", "https://*/*"]);
+test("権限は使う分だけを宣言し、任意権限は中継の接続先に限る", () => {
+  assert.equal(manifest.version, "1.12.0");
+  assert.deepEqual(manifest.permissions, ["storage", "activeTab", "webNavigation", "declarativeNetRequest", "tabCapture", "offscreen"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*", "https://*.ts.net/*"]);
   assert.deepEqual(manifest.host_permissions, [
     "https://calendar.google.com/*",
     "https://bookwalker.jp/*",

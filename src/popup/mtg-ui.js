@@ -69,7 +69,7 @@ function render() {
     target.textContent = `対象タブ：${visible(state.tabTitle || "（タイトルなし）")}`;
     feedback.textContent = state.lastError ?? "";
   } else {
-    statusText.textContent = state.paired === false ? "未録音（先にブラウザ共有の接続設定でペアリングしてください）" : "未録音";
+    statusText.textContent = state.paired === false ? "未録音（先に接続設定でペアリングしてください）" : "未録音";
     target.textContent = "";
     feedback.textContent = state.notice ?? "";
   }

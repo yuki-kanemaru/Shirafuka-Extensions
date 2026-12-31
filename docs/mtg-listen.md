@@ -22,7 +22,7 @@ offscreen (src/mtg/offscreen.js)
         → POST /mtg/chunk（話者ごとに連番）/ 60秒ごとに /mtg/heartbeat / 終了時 /mtg/stop
 ```
 
-- 状態は `chrome.storage.session` の `mtgListenState` に置き、ページ共有（`browserBridgePairing`・`/bridge` の WebSocket・共有ID）とは独立している。ページ共有の開始・停止・切断は録音に影響せず、その逆もない。
+- 状態は `chrome.storage.session` の `mtgListenState` に置く。中継への常時接続は使わず、ペアリングで保存した資格情報（`chrome.storage.local` の `browserBridgePairing`）による HTTP だけで録音する。
 - 終了条件：停止ボタン、対象タブのクローズ・置き換え、対象タブのページ遷移（`webNavigation.onCommitted` のメインフレーム。再読み込みを含む。会議アプリの履歴API・フラグメント変更では終了しない）、キャプチャトラックの終了、機能フラグのオフ、中継側のセッション終了（上限時間・無通信・用途取り消し・端末削除）。offscreen を閉じるとストリームが止まり、タブのキャプチャ表示も消える。
 - 自動開始・再接続後の自動再開はしない。SW 再起動などで offscreen が失われた場合は状態を片付けるだけ。
 - マイク：offscreen は許可ダイアログを出せないため、`src/mtg/mic-permission.html`（拡張ページ）で一度だけ許可を得る。offscreen は `permissions.query` が `granted` のときだけマイクを開く。未許可なら相手側だけ録音する。
@@ -47,7 +47,7 @@ offscreen (src/mtg/offscreen.js)
 
 ## 中継の MTG 受け口（ブラウザ入口 `127.0.0.1:52863` または `.ts.net`）
 
-`/bridge` の JSON プロトコル・64KiB 上限・strict schema・共有15分失効は変更していない。MTG は別パスの HTTP。Origin は `chrome-extension://<ペアリング時の拡張ID>` のみ受理（CORS も同じオリジンだけ）。
+MTG は `/mtg/*` の HTTP。Origin は `chrome-extension://<ペアリング時の拡張ID>` のみ受理（CORS も同じオリジンだけ）。
 
 | エンドポイント | 認証 | 本文 | 応答 |
 |---|---|---|---|
@@ -61,17 +61,17 @@ offscreen (src/mtg/offscreen.js)
 - 上限時間は3時間（`expiresAt`）。無通信（チャンク・ハートビートなし）5分で自動終了。同じ端末が新しく開始すると前のセッションは `replaced` で終了する。ブラウザー切断時は拡張側が `/mtg/stop` を送り、送れなかった場合も無通信タイムアウトで終わる。
 - 中継の停止時は `relay_shutdown` で終了を記録する。
 
-### 用途スコープ（ページ共有との分離）
+### 用途スコープ
 
-- 端末DBの各端末は `scopes` を持てる。未指定（既存の端末）は `["bridge"]` のみ＝ページ共有だけ。
-- `bridge` を持たない端末は `/bridge` の認証で `4403 scope_denied` になり、`mtg` を持たない端末は `/mtg/start` で `403 scope_denied`。
-- アップロードは開始時に発行するセッション専用の `uploadToken` だけで認証する。端末トークンでチャンクは送れず、`uploadToken` で `/bridge` にも入れない。
+- 端末DBの各端末は `scopes` を持てる。未指定（既存の端末）は `["bridge"]` のみで、録音できない。`bridge` は以前のページ共有の用途名で、端末DBとCLIの互換のために残している。
+- `mtg` を持たない端末は `/mtg/start` で `403 scope_denied`。
+- アップロードは開始時に発行するセッション専用の `uploadToken` だけで認証する。端末トークンでチャンクは送れず、`uploadToken` で新しいセッションも開始できない。
 - 管理（オーナー入口 `127.0.0.1:52864`、管理資格情報）：
   - `POST /admin/pair` に `scopes` を追加可能（例 `["bridge","mtg"]`）。CLI：`node cli.js pair --label L --extension-id ID --scopes bridge,mtg`
-  - `PUT /admin/devices/<deviceId>/scopes` JSON `{scopes}`。CLI：`node cli.js scopes --device-id ID --scopes bridge,mtg`。`mtg` を外すと進行中の MTG セッションを即終了、`bridge` を外すと `/bridge` 接続を切断する。
+  - `PUT /admin/devices/<deviceId>/scopes` JSON `{scopes}`。CLI：`node cli.js scopes --device-id ID --scopes bridge,mtg`。`mtg` を外すと進行中の MTG セッションを即終了する。
   - `GET /admin/mtg/sessions` → `{sessions:[{sessionId,label,startedAt,chunks}]}`（トークンは返さない）。CLI：`node cli.js mtg-sessions`
   - 端末削除（`DELETE /admin/devices/<id>`）で MTG セッションも終了する。
-- MCP（`/mcp`）には MTG 用のツールを追加していない（取得APIは段階2）。
+- MCP（`/mcp`）のツールは、文字起こしを読む `mtg_latest` だけ（段階2）。
 
 ## 保存形式
 
