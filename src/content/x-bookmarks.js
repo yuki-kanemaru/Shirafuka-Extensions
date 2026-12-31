@@ -5,9 +5,9 @@
 
   const { emit, on, el, isHydrated, theme, showNotice } = globalThis.ShirafukaXAccountUi;
   const PAGE_URL = chrome.runtime.getURL("src/bookmarks/bookmarks.html");
-  // 新しいUIでは「履歴」の中にある。「いいね」やフォルダーの画面には出さない。
-  const NEW_PATH = /^\/i\/history\/?$/;
-  const OLD_PATH = /^\/i\/bookmarks(?:\/all)?\/?$/;
+  // 新旧どちらのUIでも「履歴」の中にあることがある。「いいね」やフォルダーの画面には出さない。
+  const PATH = /^\/i\/(?:history(?:\/bookmarks)?|bookmarks(?:\/all)?)\/?$/;
+  const LIKES_TAB = '[role="tab"][aria-selected="true"][href$="/likes"]';
   const TIMEOUT_MS = 90 * 1000;
 
   let running = false;
@@ -46,10 +46,9 @@
   function scan() {
     scanTimer = null;
     if (!running) return;
-    const title = NEW_PATH.test(location.pathname) || OLD_PATH.test(location.pathname)
-      ? document.querySelector("main header[data-page-header] h1") : null;
-    const column = !title && OLD_PATH.test(location.pathname)
-      ? document.querySelector('[data-testid="primaryColumn"]') : null;
+    const isBookmarks = PATH.test(location.pathname) && !document.querySelector(LIKES_TAB);
+    const title = isBookmarks ? document.querySelector("main header[data-page-header] h1") : null;
+    const column = isBookmarks && !title ? document.querySelector('[data-testid="primaryColumn"]') : null;
     const parent = title ? title.parentElement.lastElementChild : column && document.body;
     if (!parent || parent === title) {
       removeBar();

@@ -40,6 +40,8 @@ function findChromiumExecutable() {
 // 新しいUIの「履歴」ページと、以前からのUIのブックマークページのうち、頼る部分だけを再現する。
 const newUi = `<main style="width:600px"><header data-page-header=""><div style="display:grid;grid-template-columns:1fr auto 1fr;height:53px;align-items:center"><div></div><h1>履歴</h1><div style="display:flex;justify-content:flex-end;gap:4px"><button data-slot="xds-button" aria-label="ブックマークを検索">検</button></div></div></header></main>`;
 const oldUi = '<div data-testid="primaryColumn" style="width:600px;height:900px;border:1px solid #ccc">ブックマーク</div>';
+// 以前からのUIでも、ブックマークが「履歴」の中にある画面。
+const oldHistory = (likes) => `<div data-testid="primaryColumn" style="position:relative;margin-left:150px;width:600px;height:900px;border:1px solid #ccc"><h2 style="position:absolute;left:72px;top:0">履歴</h2><button id="search" style="position:absolute;right:12px;top:8px;width:36px;height:36px">検</button><nav role="tablist" style="padding-top:60px"><a role="tab" href="/i/history" aria-selected="${!likes}">ブックマーク</a> <a role="tab" href="/i/history/likes" aria-selected="${likes}">いいね</a></nav></div>`;
 const html = (body) => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>X</title><style>body{margin:0;background:#fff}</style></head><body>${body}
 <script>
 window.early = false;
@@ -116,7 +118,7 @@ try {
       return json({ data: { tweet_bookmark_delete: "Done" } });
     }
     if (url.pathname.startsWith("/i/api/")) return json({});
-    return route.fulfill({ contentType: "text/html", body: html(url.pathname.startsWith("/i/bookmarks") ? oldUi : newUi) });
+    return route.fulfill({ contentType: "text/html", body: html(url.searchParams.has("old") ? oldHistory(url.pathname.endsWith("/likes")) : url.pathname.startsWith("/i/bookmarks") ? oldUi : newUi) });
   });
 
   const step = (name) => console.log(`✔ ${name}`);
@@ -134,9 +136,16 @@ try {
   const column = await x.locator("[data-testid=primaryColumn]").boundingBox();
   const floating = await opener.boundingBox();
   assert.ok(floating.x > column.x && floating.x + floating.width < column.x + column.width);
-  await x.goto("https://x.com/i/history");
+  await x.goto("https://x.com/i/history?old");
   await opener.waitFor();
-  assert.equal(await x.evaluate(() => window.early), false);
+  const [place, search, heading] = await Promise.all([opener, x.locator("#search"), x.locator("h2")].map((node) => node.boundingBox()));
+  assert.ok(place.x > heading.x + heading.width && place.x + place.width < search.x);
+  await shot(x, "x-bookmarks-button-old.png");
+  await x.goto("https://x.com/i/history/likes?old");
+  await x.waitForTimeout(1500);
+  assert.equal(await opener.count(), 0);
+  await x.goto("https://x.com/i/history");
+  await opener.waitFor();  assert.equal(await x.evaluate(() => window.early), false);
   assert.equal(await x.locator("header .sx-bookmarks").count(), 1);
   await shot(x, "x-bookmarks-button.png");
   await x.evaluate(() => { history.pushState({}, "", "/i/history/likes"); document.body.append(document.createElement("i")); });
