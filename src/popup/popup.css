@@ -35,7 +35,7 @@ input { min-width: 0; flex: 1; padding: 8px; background: transparent; color: inh
 .hint[hidden] { display: none; }
 .bridge-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .bridge-settings-link { margin: 10px 0 0; font-size: 12px; }
-.bridge-settings-link a { color: #1967d2; }
+.bridge-settings-link a, .toggle-row a { color: #1967d2; }
 .bridge-settings-page { width: auto; }
 .bridge-settings-page main { max-width: 520px; margin: 32px auto; }
 .bridge-settings-page h1 { margin-bottom: 12px; }
@@ -54,7 +54,7 @@ input { min-width: 0; flex: 1; padding: 8px; background: transparent; color: inh
   button.active { color: #8ab4f8; background: #174ea6; }
   .panel { border-color: #5f6368; }
   .hint { background: #303134; }
-  .bridge-settings-link a { color: #a8c7fa; }
+  .bridge-settings-link a, .toggle-row a { color: #a8c7fa; }
   .switch-track { border-color: #9aa0a6; background: #3c4043; }
   .switch-thumb { background: #bdc1c6; }
   .switch-control input:checked + .switch-track { border-color: #a8c7fa; background: #a8c7fa; }

@@ -1,4 +1,4 @@
-// Xのページ側（MAIN world）で動き、選択されたアカウントとして投稿・フォローを送る。
+// Xのページ側（MAIN world）で動き、選択されたアカウントとしての投稿・フォローと、ブックマークの読み取り・削除を行う。
 // 認証ヘッダーはX自身の通信からメモリ上で借りるだけで、保存もページ外への送信もしない。
 (() => {
   "use strict";
@@ -14,6 +14,7 @@
 
   let enabled = null; // 設定を受け取るまではnull。通信への介入はtrueのときだけ行う。
   let followEnabled = null;
+  let bookmarksEnabled = null;
   let followBusy = false;
   let authorization = null;
   let authWaiters = [];
@@ -56,8 +57,8 @@
     });
   }
 
-  // どちらかの機能が使う間（設定を受け取る前も含む）だけ、認証ヘッダーを持つ。
-  const needsAuthorization = () => enabled !== false || followEnabled !== false;
+  // いずれかの機能が使う間（設定を受け取る前も含む）だけ、認証ヘッダーを持つ。
+  const needsAuthorization = () => enabled !== false || followEnabled !== false || bookmarksEnabled !== false;
   function releaseAuthorization() {
     if (!needsAuthorization()) authorization = null;
   }
@@ -65,7 +66,7 @@
   const viewingUserId = () => /(?:^|;\s*)twid=(?:"?)u%3D(\d+)/.exec(document.cookie)?.[1] ?? null;
 
   // bodyを渡したときだけPOSTする。応答の成否は呼び出し側で判断する。
-  async function apiSend(path, userId = null, body = undefined) {
+  async function apiSend(path, userId = null, body = undefined, type = "application/x-www-form-urlencoded") {
     await waitForAuthorization();
     const csrf = /(?:^|;\s*)ct0=([^;]+)/.exec(document.cookie)?.[1];
     if (!csrf) throw new Error("Xのログイン状態を確認できませんでした。");
@@ -76,7 +77,7 @@
       "x-twitter-active-user": "no"
     };
     if (userId) headers[Net.MULTI_USER_HEADER] = userId;
-    if (body) headers["content-type"] = "application/x-www-form-urlencoded";
+    if (body) headers["content-type"] = type;
     return nativeFetch.call(window, `/i/api${path}`, {
       method: body ? "POST" : "GET",
       body,
@@ -136,7 +137,7 @@
       throw new Error("閲覧中のアカウントが変わっています。ページを再読み込みしてください。");
     }
     if (await readActingUserId(userId) !== userId) {
-      throw new Error(`@${screenName} として投稿できることを確認できませんでした。`);
+      throw new Error(`@${screenName} として操作できることを確認できませんでした。`);
     }
   }
 
@@ -234,6 +235,121 @@
   }
 
   // ---- 投稿 ----
+
+  // ---- ブックマーク ----
+
+  const ACCOUNTS_TTL_MS = 3 * 60 * 1000;
+  let loginAccounts = { time: -Infinity, list: [] };
+  let bookmarkQuery = Net.BOOKMARK_QUERY;
+  let bookmarkDeleteId = Net.BOOKMARK_DELETE_ID;
+
+  async function readLogins(fresh = false) {
+    if (fresh || performance.now() - loginAccounts.time > ACCOUNTS_TTL_MS) {
+      const list = Net.parseAccounts(await apiGet("/1.1/account/multi/list.json"));
+      if (!list) throw new Error("アカウント一覧の形式が変わっています。");
+      loginAccounts = { time: performance.now(), list };
+    }
+    return loginAccounts.list;
+  }
+
+  // 閲覧中のアカウントならnull、ログイン中の別アカウントならそのIDを返す。それ以外は指定しない。
+  async function actingAs(userId) {
+    const viewing = viewingUserId();
+    if (!viewing) throw new Error("Xのログイン状態を確認できませんでした。");
+    if (viewing === userId) return null;
+    if (!(await readLogins()).some((account) => account.userId === userId)) {
+      throw new Error("このアカウントのログインを確認できませんでした。Xのアカウントメニューを確認してください。");
+    }
+    return userId;
+  }
+
+  // 問い合わせのIDが変わっていたら、ページが読み込み済みのコードから探す。
+  async function findInScripts(parse) {
+    const urls = performance.getEntriesByType("resource").map(({ name }) => name)
+      .filter((name) => /^https:\/\/abs\.twimg\.com\/.+\.js$/.test(name));
+    for (const url of new Set(urls)) {
+      const source = await nativeFetch.call(window, url, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) })
+        .then((response) => response.text()).catch(() => "");
+      const found = parse(source);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  async function readBookmarks({ userId, cursor }) {
+    const read = async () => apiSend(Net.bookmarkPath(bookmarkQuery, cursor), await actingAs(userId));
+    let response = await read();
+    if ([400, 404, 422].includes(response.status)) {
+      const found = await findInScripts(Net.parseBookmarkQuery);
+      if (found && JSON.stringify(found) !== JSON.stringify(bookmarkQuery)) {
+        bookmarkQuery = found;
+        response = await read();
+      }
+    }
+    if (response.status === 429) throw new Error("Xの読み込み回数の上限に達しました。15分ほど待ってから、もう一度更新してください。");
+    const json = await response.json().catch(() => null);
+    const page = response.ok ? Net.parseBookmarks(json) : null;
+    if (!page) {
+      const detail = json?.errors?.[0]?.message ?? `HTTP ${response.status}`;
+      throw new Error(`ブックマークを読み取れませんでした（${detail}）。Xのブックマークページを開いてから、もう一度お試しください。`);
+    }
+    if (page.ownerId !== userId) throw new Error("別のアカウントのブックマークが返されたため、読み取りを止めました。");
+    return page;
+  }
+
+  async function deleteBookmark({ userId, screenName, tweetId }) {
+    if (!/^\d+$/.test(tweetId)) throw new Error("投稿を特定できませんでした。");
+    let actor;
+    try {
+      actor = await actingAs(userId);
+      if (actor) await verifyAccount(userId, screenName);
+      if (viewingUserId() !== userId && !actor) throw new Error("閲覧中のアカウントが変わっています。もう一度お試しください。");
+    } catch (error) {
+      return { status: "blocked", reason: error?.message || "アカウントを確認できませんでした。" };
+    }
+    const send = () => apiSend(
+      `/graphql/${bookmarkDeleteId}/BookmarkDelete`,
+      actor,
+      JSON.stringify({ queryId: bookmarkDeleteId, variables: { tweetId } }),
+      "application/json"
+    );
+    try {
+      let response = await send();
+      if (response.status === 404) {
+        // 404は問い合わせのIDが無効で、まだ何も行われていない。
+        const found = await findInScripts(Net.parseBookmarkDeleteId);
+        if (found && found !== bookmarkDeleteId) {
+          bookmarkDeleteId = found;
+          response = await send();
+        }
+      }
+      const json = await response.json().catch(() => null);
+      if (response.ok && json?.data?.tweet_bookmark_delete) return { status: "success" };
+      const message = json?.errors?.[0]?.message;
+      if (message || (response.status >= 400 && response.status < 500)) {
+        return { status: "failed", reason: String(message ?? `HTTP ${response.status}`) };
+      }
+    } catch {
+      // 届いたかどうか分からない。
+    }
+    return { status: "unknown" };
+  }
+
+  const bookmarkActions = {
+    accounts: async () => ({ accounts: await readLogins(true) }),
+    page: readBookmarks,
+    delete: deleteBookmark
+  };
+
+  async function runBookmarks({ requestId, action, ...detail }) {
+    try {
+      if (!bookmarksEnabled || !Object.hasOwn(bookmarkActions, action)) throw new Error("ブックマークの機能がオフになっています。");
+      if (action !== "accounts" && !/^\d+$/.test(detail.userId)) throw new Error("アカウントを特定できませんでした。");
+      emit("bookmarks-response", { requestId, ok: true, value: await bookmarkActions[action](detail) });
+    } catch (error) {
+      emit("bookmarks-response", { requestId, ok: false, error: error?.message || "ブックマークを読み取れませんでした。" });
+    }
+  }
 
   // 送信していないXHRを、通信失敗としてXへ伝える。
   function failRequest(xhr) {
@@ -458,5 +574,10 @@
     releaseAuthorization();
   });
   on("follow-load", (detail) => { void loadFollowAccounts(detail); });
+  on("bookmarks-enable", (detail) => {
+    bookmarksEnabled = detail.enabled === true;
+    releaseAuthorization();
+  });
+  on("bookmarks-request", (detail) => { void runBookmarks(detail); });
   on("follow-run", (detail) => { void runFollow(detail); });
 })();

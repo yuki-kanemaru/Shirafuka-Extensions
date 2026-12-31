@@ -18,6 +18,7 @@ const featureMomongaAd = $("#feature-momonga-ad");
 const featureMomongaReader = $("#feature-momonga-reader");
 const featureXAccount = $("#feature-x-account");
 const featureXFollow = $("#feature-x-follow");
+const featureXBookmarks = $("#feature-x-bookmarks");
 const featureMtgListen = $("#feature-mtg-listen");
 
 let features = null;
@@ -129,6 +130,7 @@ function renderFeatures() {
   featureMomongaReader.checked = features.momongaReader;
   featureXAccount.checked = features.xPostAccount;
   featureXFollow.checked = features.xFollowAccount;
+  featureXBookmarks.checked = features.xBookmarks;
   featureMtgListen.checked = features.mtgListen;
 }
 
@@ -161,6 +163,7 @@ function renderHint() {
     const notes = [];
     notes.push(features.xPostAccount ? "投稿欄の先頭で「/」を打つか、欄の左のアイコンを押すと投稿アカウントを選べます。" : "投稿アカウントの選択は無効です。");
     notes.push(features.xFollowAccount ? "プロフィールのフォローボタン横の「⌄」から、別のアカウントでフォローできます。" : "別アカウントフォローは無効です。");
+    if (features.xBookmarks) notes.push("ブックマークページの「全アカウントをまとめて見る」から、全アカウント分を一覧できます。");
     hint.textContent = notes.join(" ");
     return;
   }
@@ -239,13 +242,14 @@ featureMomongaAd.addEventListener("change", () => { void updateFeature("momongaA
 featureMomongaReader.addEventListener("change", () => { void updateFeature("momongaReader", featureMomongaReader.checked); });
 featureXAccount.addEventListener("change", () => { void updateFeature("xPostAccount", featureXAccount.checked); });
 featureXFollow.addEventListener("change", () => { void updateFeature("xFollowAccount", featureXFollow.checked); });
+featureXBookmarks.addEventListener("change", () => { void updateFeature("xBookmarks", featureXBookmarks.checked); });
 featureMtgListen.addEventListener("change", () => { void updateFeature("mtgListen", featureMtgListen.checked); });
 
 async function init() {
   try {
     features = await loadFeatures();
   } catch {
-    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, xPostAccount: true, xFollowAccount: true, mtgListen: false };
+    features = { calendarPresets: true, bookwalkerAllCheck: true, ctrlEnterSend: true, pixivDirectJump: true, momongaAdHide: true, momongaReader: true, xPostAccount: true, xFollowAccount: true, xBookmarks: true, mtgListen: false };
   }
   await render();
 }

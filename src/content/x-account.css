@@ -218,6 +218,28 @@
   margin: 0 0 12px 8px;
 }
 
+/* ブックマークページから専用ページを開くボタン */
+.shirafuka-x-account.sx-bookmarks button {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--sx-line);
+  border-radius: 999px;
+  background: var(--sx-bg);
+  font-family: TwitterChirp, "Segoe UI", Meiryo, sans-serif;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shirafuka-x-account.sx-bookmarks button:hover {
+  background: linear-gradient(var(--sx-hover), var(--sx-hover)), var(--sx-bg);
+}
+
+.shirafuka-x-account.sx-bookmarks.sx-float {
+  position: fixed;
+  top: 10px;
+  z-index: 5;
+}
+
 .shirafuka-x-account .sx-follow-open {
   display: block;
   width: 36px;

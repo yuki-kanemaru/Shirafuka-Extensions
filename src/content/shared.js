@@ -13,6 +13,7 @@
     momongaReader: true,
     xPostAccount: true,
     xFollowAccount: true,
+    xBookmarks: true,
     mtgListen: false
   });
 
@@ -27,6 +28,7 @@
       momongaReader: source.momongaReader !== false,
       xPostAccount: source.xPostAccount !== false,
       xFollowAccount: source.xFollowAccount !== false,
+      xBookmarks: source.xBookmarks !== false,
       mtgListen: source.mtgListen === true
     };
   }

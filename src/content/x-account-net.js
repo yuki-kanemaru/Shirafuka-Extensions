@@ -146,6 +146,109 @@
     return /^\d+$/.test(target.id_str ?? "") ? target.id_str : null;
   }
 
+  // ---- ブックマーク ----
+
+  // 2026-12-31に確認した問い合わせ。Xの更新で使えなくなったら、読み込み済みのコードから読み直す。
+  const BOOKMARK_QUERY = Object.freeze({
+    id: "gEXXg-A9TdqhxeQfgam-DQ",
+    flags: [
+      "xclientsfeaturesappviewerisloggedinrelayprovider",
+      "xclientsfeaturestweetcomponentssupplementaryframeenabledrelayprovider",
+      "xclientsfeaturestranslationgroktranslatedpostenabledrelayprovider",
+      "replydownvoteenabledrelayprovider",
+      "xclientsfeaturestweetcomponentspostctapostctafetchenabledrelayprovider",
+      "xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider",
+      "xclientsfeaturestranslationnoteautotranslationenabledrelayprovider",
+      "brandpartnerlabelenabledrelayprovider",
+      "brandpartnerreviewenabledrelayprovider",
+      "xclientsfeaturestweetcomponentsmediavideochaptersfetchenabledrelayprovider",
+      "brandpartnertaggingenabledrelayprovider",
+      "composerv2enabledrelayprovider",
+      "xclientsfeaturestweetliveeventpostcontextliveeventpostcontextenabledrelayprovider",
+      "xclientsfeaturestweetsportspostcontextenabledrelayprovider",
+      "timelineuserbioautotranslationrelayprovider"
+    ].map((name) => `__relay_internal__pv__${name}`)
+  });
+  const BOOKMARK_DELETE_ID = "jTTS9lZmxUq-eYwmY8pHiA";
+
+  function parseBookmarkQuery(source) {
+    const match = /id:`([\w-]+)`,metadata:\{\},name:`BookmarkTimeline`,operationKind:`query`,text:null,providedVariables:\{([^}]*)\}/.exec(source);
+    return match ? { id: match[1], flags: [...match[2].matchAll(/__relay_internal__pv__\w+/g)].map(([name]) => name) } : null;
+  }
+
+  function parseBookmarkDeleteId(source) {
+    return /id:`([\w-]+)`,metadata:\{\},name:`BookmarkDelete`,operationKind:`mutation`/.exec(source)?.[1] ?? null;
+  }
+
+  function bookmarkPath(query, cursor = null) {
+    const variables = { count: 100, ...(cursor ? { cursor } : {}) };
+    // ログイン中かどうか以外は、翻訳や広告表示など、一覧に使わない項目の指定。
+    for (const flag of query.flags) variables[flag] = flag.includes("viewerisloggedin");
+    return `/graphql/${query.id}/BookmarkTimeline?${new URLSearchParams({ variables: JSON.stringify(variables) })}`;
+  }
+
+  const imageUrl = (value) => (/^https:\/\/pbs\.twimg\.com\//.test(value ?? "") ? String(value) : "");
+
+  function postText(post) {
+    const note = post.note_tweet?.note_tweet_results?.result;
+    let text = String(note?.text ?? post.details?.full_text ?? "");
+    for (const link of [...(post.url_entities ?? []), ...(note?.entity_set?.urls ?? [])]) {
+      if (link?.url && link.display_url) text = text.replaceAll(link.url, link.display_url);
+    }
+    // 残った末尾の短縮URLは、画像や引用元を指すもの。
+    return text.replace(/(?:\s*https:\/\/t\.co\/\w+)+\s*$/, "")
+      .replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  }
+
+  function postAuthor(post) {
+    const user = post.core?.user_results?.result;
+    const screenName = String(user?.core?.screen_name ?? "");
+    return {
+      name: String(user?.core?.name ?? screenName),
+      screenName: /^\w+$/.test(screenName) ? screenName : "",
+      avatarUrl: imageUrl(user?.avatar?.image_url),
+      isProtected: user?.privacy?.protected === true
+    };
+  }
+
+  function parseBookmark(entry) {
+    const results = entry.content?.itemContent?.tweet_results;
+    const post = results?.result?.tweet ?? results?.result;
+    const id = String(results?.rest_id ?? post?.rest_id ?? /^tweet-(\d+)$/.exec(entry.entry_id)?.[1] ?? "");
+    const sort = String(entry.sort_index ?? "");
+    if (!/^\d+$/.test(id) || !/^\d+$/.test(sort)) return null;
+    if (!post?.details) return { id, sort, unavailable: true };
+    const quoted = post.quoted_tweet_results?.result;
+    const quote = quoted?.tweet ?? quoted;
+    const article = post.article?.article_results?.result;
+    return {
+      id,
+      sort,
+      postedAt: Number(post.details.created_at_ms) || null,
+      text: postText(post),
+      ...postAuthor(post),
+      media: (post.media_entities2 ?? []).flatMap((media) => {
+        const url = imageUrl(media?.media_url_https);
+        return url ? [{ type: media.type === "photo" ? "photo" : "video", url }] : [];
+      }),
+      title: article?.title ? String(article.title) : null,
+      quote: quote?.details ? { ...postAuthor(quote), text: postText(quote) } : null
+    };
+  }
+
+  // 応答に入っている持ち主も返す。違うアカウントのものは呼び出し側で捨てる。
+  function parseBookmarks(json) {
+    const timeline = json?.data?.bookmark_timeline_v2?.timeline;
+    if (!Array.isArray(timeline?.instructions)) return null;
+    const entries = timeline.instructions.flatMap((instruction) => instruction?.entries ?? []);
+    const bottom = entries.find((entry) => String(entry?.entry_id).startsWith("cursor-bottom"));
+    return {
+      ownerId: /^BookmarksByTime-(\d+)$/.exec(timeline.id ?? "")?.[1] ?? null,
+      items: entries.filter((entry) => String(entry?.entry_id).startsWith("tweet-")).map(parseBookmark).filter(Boolean),
+      cursor: bottom?.content?.value ? String(bottom.content.value) : null
+    };
+  }
+
   globalThis.ShirafukaXAccountNet = Object.freeze({
     MULTI_USER_HEADER,
     parseAccounts,
@@ -157,6 +260,12 @@
     actingUserId,
     targetUserId,
     parsePostResult,
-    parseRelationship
+    parseRelationship,
+    BOOKMARK_QUERY,
+    BOOKMARK_DELETE_ID,
+    parseBookmarkQuery,
+    parseBookmarkDeleteId,
+    bookmarkPath,
+    parseBookmarks
   });
 })();
